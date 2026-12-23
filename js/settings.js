@@ -1,5 +1,5 @@
 import { el, button, overlay, toast } from './ui.js';
-import { store, save, WALLS, setWallpaper } from './store.js';
+import { store, save, WALLS, setWallpaper, setSync } from './store.js';
 import { folders, folderLabel, saveFolder } from './marks.js';
 import { render } from './bus.js';
 
@@ -63,6 +63,19 @@ export async function openSettings() {
         }
         s.autoStar = starBox.checked;
         save();
+    });
+
+    const sync = el('label', 'check', 'Firefox アカウントで並びと設定を同期する');
+    const syncBox = el('input');
+    syncBox.type = 'checkbox';
+    syncBox.checked = s.sync;
+    sync.append(syncBox);
+    syncBox.addEventListener('change', async () => {
+        const took = await setSync(syncBox.checked);
+        if (took) { o.remove(); render(); }
+        toast(!syncBox.checked ? '同期をやめました。今の並びはこの Firefox に残ります'
+            : took ? 'ほかの Firefox で同期した並びに揃えました'
+            : '同期を始めました。ほかの Firefox でもオンにすると、この並びに揃います');
     });
 
     const saveField = el('label', 'field', 'TABaq で作ったブックマークの既定の保存先');
@@ -131,6 +144,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, star, saveField, wallField, fontField, act);
+    box.append(multi, star, sync, saveField, wallField, fontField, act);
     multiBox.focus();
 }

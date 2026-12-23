@@ -1,6 +1,7 @@
 const LAYOUT_KEY = 'tabaq-layout';
 const SETTINGS_KEY = 'tabaq-settings';
 const WALLPAPER_KEY = 'tabaq-wallpaper';
+const SYNC_PREFIX = 'tabaq-sync-';
 
 export const COLS = 10;
 export const ROWS = 6;
@@ -39,7 +40,7 @@ function firstLayout() {
 }
 
 function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false };
+    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, sync: false };
 }
 
 export async function loadStore() {
@@ -47,7 +48,56 @@ export async function loadStore() {
     store.layout = got[LAYOUT_KEY] || firstLayout();
     store.settings = { ...firstSettings(), ...(got[SETTINGS_KEY] || {}) };
     store.wallpaper = got[WALLPAPER_KEY] || null;
+    if (store.settings.sync) {
+        const remote = await readSync();
+        if (remote) { takeRemote(remote); return; }
+    }
     if (!got[LAYOUT_KEY]) await saveNow();
+}
+
+function toSync() {
+    const { sync, ...settings } = store.settings;
+    const o = { [SYNC_PREFIX + 'settings']: settings, [SYNC_PREFIX + 'n']: store.layout.desktops.length };
+    store.layout.desktops.forEach((d, i) => { o[SYNC_PREFIX + 'desk-' + i] = d; });
+    return o;
+}
+
+async function readSync() {
+    const got = await browser.storage.sync.get(null);
+    const n = got[SYNC_PREFIX + 'n'];
+    if (!n) return null;
+    const desktops = [];
+    for (let i = 0; i < n; i++) {
+        const d = got[SYNC_PREFIX + 'desk-' + i];
+        if (!d) return null;
+        desktops.push(d);
+    }
+    return { layout: { v: 1, desktops }, settings: got[SYNC_PREFIX + 'settings'] || {} };
+}
+
+function takeRemote(remote) {
+    store.layout = remote.layout;
+    Object.assign(store.settings, remote.settings, { sync: true });
+    if (store.page >= store.layout.desktops.length) store.page = 0;
+}
+
+async function writeSync() {
+    const o = toSync();
+    const stale = Object.keys(await browser.storage.sync.get(null)).filter(k => k.startsWith(SYNC_PREFIX) && !(k in o));
+    await browser.storage.sync.set(o);
+    if (stale.length) await browser.storage.sync.remove(stale);
+}
+
+export async function setSync(on) {
+    store.settings.sync = on;
+    let took = false;
+    if (on) {
+        const remote = await readSync();
+        if (remote) { takeRemote(remote); took = true; }
+    }
+    await saveNow();
+    if (took) notify();
+    return took;
 }
 
 let saveTimer = null;
@@ -56,6 +106,7 @@ export async function saveNow() {
     writing = true;
     try {
         await browser.storage.local.set({ [LAYOUT_KEY]: store.layout, [SETTINGS_KEY]: store.settings });
+        if (store.settings.sync) await writeSync();
     } finally {
         setTimeout(() => { writing = false; }, 50);
     }
@@ -76,8 +127,20 @@ export async function setWallpaper(dataUrl) {
     }
 }
 
-browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || writing) return;
+browser.storage.onChanged.addListener(async (changes, area) => {
+    if (writing || !store.settings) return;
+    if (area === 'sync') {
+        if (!store.settings.sync) return;
+        const remote = await readSync();
+        if (!remote) return;
+        takeRemote(remote);
+        writing = true;
+        try { await browser.storage.local.set({ [LAYOUT_KEY]: store.layout, [SETTINGS_KEY]: store.settings }); }
+        finally { setTimeout(() => { writing = false; }, 50); }
+        notify();
+        return;
+    }
+    if (area !== 'local') return;
     let changed = false;
     if (changes[LAYOUT_KEY]?.newValue) { store.layout = changes[LAYOUT_KEY].newValue; changed = true; }
     if (changes[SETTINGS_KEY]?.newValue) { store.settings = { ...firstSettings(), ...changes[SETTINGS_KEY].newValue }; changed = true; }
