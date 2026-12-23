@@ -24,7 +24,7 @@
                     "none"
                 ]
             },
-            "update_url": "https://github.com/shiro-ka/TABaq/releases/download/dev/updates.json"
+            "update_url": "https://github.com/shiro-ka/TAB-Aq/releases/download/dev/updates.json"
         }
     },
     "action": {
