@@ -26,8 +26,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .bar-btn:hover { background: var(--raise); }
 .pages { flex: 1; position: relative; overflow: hidden; }
 .track { display: flex; height: 100%; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
-.page { flex: 0 0 100%; display: grid; place-items: center; }
-.grid { position: relative; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); }
+.page { flex: 0 0 100%; display: flex; overflow: auto; scrollbar-width: thin; }
+.grid { position: relative; flex: none; margin: auto; }
+.pages[data-grid="down"] .grid { margin: 0 auto; }
+.pages[data-grid="wide"] .grid, .pages[data-grid="all"] .grid { margin: 0; }
 .grid.dropping::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(255, 255, 255, .35) 1.5px, transparent 2px); background-size: var(--cell) var(--cell); background-position: calc(var(--cell) / 2) calc(var(--cell) / 2); }
 .slot { position: absolute; border-radius: 14px; border: 2px dashed rgba(255, 255, 255, .7); pointer-events: none; }
 .slot.bad { border-color: var(--danger); }

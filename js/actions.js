@@ -37,7 +37,7 @@ export function resize(it, w, h) {
     const items = currentDesk();
     const next = { ...it, w, h };
     let spot = null;
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    for (let r = it.r - h; r <= it.r + ROWS; r++) for (let c = it.c - w; c <= it.c + COLS; c++) {
         if (!fits(items, next, c, r, it)) continue;
         const d = Math.abs(c - it.c) + Math.abs(r - it.r);
         if (!spot || d < spot.d) spot = { c, r, d };

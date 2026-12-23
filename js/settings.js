@@ -1,6 +1,6 @@
 import { el, button, overlay, toast, confirmBox } from './ui.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
-import { store, save, WALLS, setWallpaper, setSync } from './store.js';
+import { store, save, WALLS, CELLS, setWallpaper, setSync, refit } from './store.js';
 import { folders, folderLabel, saveFolder } from './marks.js';
 import { render } from './bus.js';
 
@@ -92,6 +92,34 @@ export async function openSettings() {
     saveSel.addEventListener('change', () => { s.saveTo = saveSel.value; save(); });
     saveField.append(saveSel);
 
+    const gridField = el('label', 'field', '並べ方');
+    const gridSel = el('select');
+    for (const [v, t] of [['fixed', '固定（10×6。窓に合わせて大きさが変わる）'], ['down', '縦に伸びる（横は 10 マス、下へいくらでも）'], ['wide', '右下に伸びる'], ['all', '全方向に伸びる']]) {
+        const o = el('option', '', t);
+        o.value = v;
+        o.selected = s.grid === v;
+        gridSel.append(o);
+    }
+    gridField.append(gridSel);
+    const cellField = el('label', 'field', 'マスの大きさ（この Firefox だけ）');
+    const cellSel = el('select');
+    for (const [v, t] of CELLS.map((v, i) => [v, ['小', '中', '大'][i]])) {
+        const o = el('option', '', t);
+        o.value = v;
+        o.selected = s.cell === v;
+        cellSel.append(o);
+    }
+    cellField.append(cellSel);
+    cellField.hidden = s.grid === 'fixed';
+    gridSel.addEventListener('change', () => {
+        s.grid = gridSel.value;
+        cellField.hidden = s.grid === 'fixed';
+        const left = refit();
+        if (left) toast(`入りきらない ${left} 個は、はみ出したまま残しています`);
+        save(); render();
+    });
+    cellSel.addEventListener('change', () => { s.cell = Number(cellSel.value); save(); render(); });
+
     const wallField = el('div', 'field', '壁紙');
     const swatches = el('div', 'swatches');
     const mark = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === s.wall)));
@@ -167,6 +195,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, star, sync, saveField, wallField, fontField, backField, act);
+    box.append(multi, gridField, cellField, star, sync, saveField, wallField, fontField, backField, act);
     multiBox.focus();
 }

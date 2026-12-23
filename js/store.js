@@ -3,10 +3,18 @@ const SETTINGS_KEY = 'tabaq-settings';
 const WALLPAPER_KEY = 'tabaq-wallpaper';
 const SYNC_PREFIX = 'tabaq-sync-';
 const SYNC_CHUNK = 2400;
-export const LOCAL_ONLY = ['sync', 'autoStar'];
+export const LOCAL_ONLY = ['sync', 'autoStar', 'cell'];
 
 export const COLS = 10;
 export const ROWS = 6;
+
+export const LAYOUTS = {
+    fixed: { x: 'stop', y: 'stop' },
+    down: { x: 'stop', y: 'end' },
+    wide: { x: 'end', y: 'end' },
+    all: { x: 'both', y: 'both' }
+};
+export const CELLS = [72, 96, 120];
 
 export const WALLS = [
     { key: 'navy', color: '#1b2230', light: false },
@@ -18,7 +26,8 @@ export const store = {
     layout: null,
     settings: null,
     wallpaper: null,
-    page: 0
+    page: 0,
+    viewCols: COLS
 };
 
 const listeners = new Set();
@@ -45,7 +54,7 @@ function firstLayout() {
 }
 
 function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, sync: false };
+    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, sync: false, grid: 'fixed', cell: 96 };
 }
 
 export async function loadStore() {
@@ -217,13 +226,43 @@ export function currentDesk() {
 
 export function size(it) { return { w: it.w || 1, h: it.h || 1 }; }
 
+export function axes() { return LAYOUTS[store.settings.grid] || LAYOUTS.fixed; }
+
+export function bounds() {
+    const { x, y } = axes();
+    return {
+        c0: x === 'both' ? -Infinity : 0, c1: x === 'stop' ? COLS : Infinity,
+        r0: y === 'both' ? -Infinity : 0, r1: y === 'stop' ? ROWS : Infinity
+    };
+}
+
 export function fits(items, it, c, r, ignore) {
     const { w, h } = size(it);
-    if (c < 0 || r < 0 || c + w > COLS || r + h > ROWS) return false;
+    const b = bounds();
+    if (c < b.c0 || r < b.r0 || c + w > b.c1 || r + h > b.r1) return false;
     return !items.some(o => o !== it && o !== ignore && c < o.c + size(o).w && o.c < c + w && r < o.r + size(o).h && o.r < r + h);
 }
 
 export function freeCell(items, it) {
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (fits(items, it, c, r)) return { c, r };
+    const { x, y } = axes();
+    const cols = x === 'stop' ? COLS : Math.max(store.viewCols, size(it).w);
+    const rows = y === 'stop' ? ROWS : Math.max(0, ...items.map(o => o.r + size(o).h)) + 1;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (fits(items, it, c, r)) return { c, r };
     return null;
+}
+
+export function refit() {
+    const b = bounds();
+    let left = 0;
+    for (const desk of store.layout.desktops) {
+        const out = desk.items.filter(it => it.c < b.c0 || it.r < b.r0 || it.c + size(it).w > b.c1 || it.r + size(it).h > b.r1);
+        const kept = desk.items.filter(it => !out.includes(it));
+        for (const it of out) {
+            const spot = freeCell(kept, it);
+            if (spot) Object.assign(it, spot);
+            else left++;
+            kept.push(it);
+        }
+    }
+    return left;
 }
