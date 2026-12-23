@@ -1,4 +1,4 @@
-import { store, loadStore, save, desktops, currentDesk, size, fits, COLS, ROWS, onStoreChange } from './js/store.js';
+import { store, loadStore, save, desktops, currentDesk, size, fits, freeCell, COLS, ROWS, onStoreChange } from './js/store.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
 import { el, button, menu, toast } from './js/ui.js';
@@ -132,9 +132,48 @@ function swapTarget(c, r) {
     return currentDesk().find(o => o !== drag.it && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
 }
 
+const EDGE = 40;
+const EDGE_WAIT = 600;
+
+function edgeOf(x) {
+    if (!store.settings.multi) return 0;
+    const dir = x < EDGE ? -1 : x > innerWidth - EDGE ? 1 : 0;
+    const to = store.page + dir;
+    return dir && to >= 0 && to < desktops().length ? dir : 0;
+}
+
+function carry(dir) {
+    const d = drag;
+    if (!d) return;
+    const from = currentDesk();
+    const to = desktops()[store.page + dir].items;
+    const spot = freeCell(to, d.it);
+    if (!spot) { toast('隣のデスクトップに空きがありません'); return; }
+    from.splice(from.indexOf(d.it), 1);
+    Object.assign(d.it, spot);
+    to.push(d.it);
+    save();
+    goPage(store.page + dir);
+    const grid = currentGrid();
+    grid.classList.add('dropping');
+    grid.querySelector(`[data-k="${d.it.k}"]`)?.classList.add('dragging');
+    d.slot = el('div', 'slot');
+    grid.append(d.slot);
+    d.target = { c: spot.c, r: spot.r };
+}
+
+function watchEdge(x) {
+    const dir = edgeOf(x);
+    if (dir === drag.edge) return;
+    clearTimeout(drag.edgeTimer);
+    drag.edge = dir;
+    if (dir) drag.edgeTimer = setTimeout(() => { if (drag) { drag.edge = 0; carry(dir); } }, EDGE_WAIT);
+}
+
 addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    if (drag.moved) watchEdge(e.clientX);
     const cell = cellPx();
     const grid = currentGrid();
     if (!drag.moved) {
@@ -167,6 +206,7 @@ addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
+    clearTimeout(d.edgeTimer);
     if (!d.moved) {
         const it = d.it;
         if (it.widget === 'link') openUrl(it.data.url, d.ctrl ? 'tab' : null);
@@ -193,6 +233,7 @@ addEventListener('pointerup', e => {
 
 addEventListener('pointercancel', () => {
     if (!drag) return;
+    clearTimeout(drag.edgeTimer);
     drag.ghost?.remove();
     drag.slot?.remove();
     drag = null;
