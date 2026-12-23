@@ -1,4 +1,4 @@
-import { store, saveNow, setWallpaper } from './store.js';
+import { store, saveNow, setWallpaper, sharedSettings, LOCAL_ONLY } from './store.js';
 import { loadMarks, mark, findByUrl, saveFolder, createMark } from './marks.js';
 
 export function exportBackup() {
@@ -7,8 +7,7 @@ export function exportBackup() {
         const m = it.ref && mark(it.ref);
         if (m) marks[it.ref] = m.folder ? { folder: true, title: m.title } : { title: m.title, url: m.url };
     }
-    const { sync, ...settings } = store.settings;
-    const data = { app: 'tabaq', v: 2, at: new Date().toISOString(), layout: store.layout, settings, marks, wallpaper: store.wallpaper };
+    const data = { app: 'tabaq', v: 2, at: new Date().toISOString(), layout: store.layout, settings: sharedSettings(store.settings), marks, wallpaper: store.wallpaper };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     a.download = `tabaq-${data.at.slice(0, 10)}.json`;
@@ -40,7 +39,8 @@ export async function restoreBackup(data) {
         d.items = keep;
     }
     store.layout = data.layout;
-    Object.assign(store.settings, data.settings, { sync: store.settings.sync });
+    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, store.settings[k]]));
+    Object.assign(store.settings, sharedSettings(data.settings || {}), keep);
     store.page = 0;
     await saveNow();
     await setWallpaper(data.wallpaper || null);

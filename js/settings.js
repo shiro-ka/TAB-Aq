@@ -55,7 +55,7 @@ export async function openSettings() {
     const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
     const starBox = el('input');
     starBox.type = 'checkbox';
-    starBox.checked = s.autoStar;
+    starBox.checked = s.autoStar && await browser.permissions.contains({ permissions: ['tabs'] });
     star.append(starBox);
     starBox.addEventListener('change', async () => {
         if (starBox.checked) {

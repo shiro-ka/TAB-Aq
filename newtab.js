@@ -1,4 +1,4 @@
-import { store, loadStore, save, desktops, currentDesk, size, fits, freeCell, COLS, ROWS, onStoreChange } from './js/store.js';
+import { store, loadStore, save, desktops, currentDesk, size, fits, freeCell, COLS, ROWS, onStoreChange, onSyncFail } from './js/store.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
 import { el, button, menu, toast } from './js/ui.js';
@@ -306,6 +306,7 @@ document.querySelector('.bar-settings').addEventListener('click', openSettings);
 addEventListener('resize', render);
 onMarksChange(render);
 onStoreChange(render);
+onSyncFail(() => toast('同期できませんでした。Firefox の同期に置ける大きさ（全部で約100KB）を超えているかもしれません。この Firefox には保存してあります'));
 
 (async () => {
     await Promise.all([loadStore(), loadMarks(), loadFaviconCache()]);

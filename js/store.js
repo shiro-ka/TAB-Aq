@@ -2,6 +2,8 @@ const LAYOUT_KEY = 'tabaq-layout';
 const SETTINGS_KEY = 'tabaq-settings';
 const WALLPAPER_KEY = 'tabaq-wallpaper';
 const SYNC_PREFIX = 'tabaq-sync-';
+const SYNC_CHUNK = 2400;
+export const LOCAL_ONLY = ['sync', 'autoStar'];
 
 export const COLS = 10;
 export const ROWS = 6;
@@ -21,6 +23,9 @@ export const store = {
 
 const listeners = new Set();
 export function onStoreChange(fn) { listeners.add(fn); }
+const syncFailListeners = new Set();
+export function onSyncFail(fn) { syncFailListeners.add(fn); }
+let syncFailed = false;
 function notify() { for (const fn of listeners) fn(); }
 
 let seq = Date.now();
@@ -55,15 +60,45 @@ export async function loadStore() {
     if (!got[LAYOUT_KEY]) await saveNow();
 }
 
+export function sharedSettings(settings) {
+    const out = { ...settings };
+    for (const k of LOCAL_ONLY) delete out[k];
+    return out;
+}
+
 function toSync() {
-    const { sync, ...settings } = store.settings;
-    const o = { [SYNC_PREFIX + 'settings']: settings, [SYNC_PREFIX + 'n']: store.layout.desktops.length };
-    store.layout.desktops.forEach((d, i) => { o[SYNC_PREFIX + 'desk-' + i] = d; });
+    const text = JSON.stringify({ settings: sharedSettings(store.settings), desktops: store.layout.desktops });
+    const o = {};
+    let n = 0;
+    for (let i = 0; i < text.length; n++) {
+        let end = Math.min(i + SYNC_CHUNK, text.length);
+        const last = text.charCodeAt(end - 1);
+        if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--;
+        o[SYNC_PREFIX + 'c' + n] = text.slice(i, end);
+        i = end;
+    }
+    o[SYNC_PREFIX + 'chunks'] = n;
     return o;
 }
 
-async function readSync() {
-    const got = await browser.storage.sync.get(null);
+function fromChunks(got) {
+    const n = got[SYNC_PREFIX + 'chunks'];
+    if (!n) return null;
+    let text = '';
+    for (let i = 0; i < n; i++) {
+        const c = got[SYNC_PREFIX + 'c' + i];
+        if (typeof c !== 'string') return null;
+        text += c;
+    }
+    try {
+        const data = JSON.parse(text);
+        return Array.isArray(data.desktops) ? { layout: { v: 1, desktops: data.desktops }, settings: data.settings || {} } : null;
+    } catch {
+        return null;
+    }
+}
+
+function fromDesks(got) {
     const n = got[SYNC_PREFIX + 'n'];
     if (!n) return null;
     const desktops = [];
@@ -75,17 +110,29 @@ async function readSync() {
     return { layout: { v: 1, desktops }, settings: got[SYNC_PREFIX + 'settings'] || {} };
 }
 
+async function readSync() {
+    const got = await browser.storage.sync.get(null);
+    return fromChunks(got) || fromDesks(got);
+}
+
 function takeRemote(remote) {
+    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, store.settings[k]]));
     store.layout = remote.layout;
-    Object.assign(store.settings, remote.settings, { sync: true });
+    Object.assign(store.settings, sharedSettings(remote.settings), keep, { sync: true });
     if (store.page >= store.layout.desktops.length) store.page = 0;
 }
 
 async function writeSync() {
     const o = toSync();
-    const stale = Object.keys(await browser.storage.sync.get(null)).filter(k => k.startsWith(SYNC_PREFIX) && !(k in o));
-    await browser.storage.sync.set(o);
-    if (stale.length) await browser.storage.sync.remove(stale);
+    try {
+        const stale = Object.keys(await browser.storage.sync.get(null)).filter(k => k.startsWith(SYNC_PREFIX) && !(k in o));
+        await browser.storage.sync.set(o);
+        if (stale.length) await browser.storage.sync.remove(stale);
+        syncFailed = false;
+    } catch (e) {
+        if (!syncFailed) for (const fn of syncFailListeners) fn(e);
+        syncFailed = true;
+    }
 }
 
 export async function setSync(on) {
