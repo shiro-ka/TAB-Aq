@@ -1,4 +1,5 @@
-import { el, button, overlay, toast } from './ui.js';
+import { el, button, overlay, toast, confirmBox } from './ui.js';
+import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, save, WALLS, setWallpaper, setSync } from './store.js';
 import { folders, folderLabel, saveFolder } from './marks.js';
 import { render } from './bus.js';
@@ -141,9 +142,31 @@ export async function openSettings() {
     fontField.append(fontInput, fontNote);
     checkFont();
 
+    const backField = el('div', 'field', 'バックアップ（並び・設定・壁紙と、並べたブックマークの URL）');
+    const backRow = el('div', 'btn-row');
+    const backFile = el('input');
+    backFile.type = 'file';
+    backFile.accept = 'application/json,.json';
+    backFile.hidden = true;
+    backFile.addEventListener('change', async () => {
+        const f = backFile.files[0];
+        backFile.value = '';
+        if (!f) return;
+        const data = await readBackup(f);
+        if (!data) { toast('TABaq のバックアップのファイルではありません'); return; }
+        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${data.at.slice(0, 10)} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
+        if (!ok) return;
+        const r = await restoreBackup(data);
+        o.remove();
+        applyLook(); render();
+        toast(`戻しました${r.made ? `（ブックマークを ${r.made} 件作り直しました）` : ''}${r.lost ? `。フォルダ ${r.lost} 件は見つからず外しました` : ''}`);
+    });
+    backRow.append(button('btn', '書き出す', exportBackup), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
+    backField.append(backRow);
+
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, star, sync, saveField, wallField, fontField, act);
+    box.append(multi, star, sync, saveField, wallField, fontField, backField, act);
     multiBox.focus();
 }

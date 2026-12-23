@@ -111,6 +111,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .swatch[aria-pressed="true"] { border-color: #fff; }
 .swatch-pick { width: auto; padding: 0 12px; background: var(--raise); font-size: 12px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn { height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); cursor: pointer; }
 .btn.primary { background: var(--accent); color: #0d1430; border-color: transparent; font-weight: 700; }
 .btn.warn { background: var(--danger); color: #2a0b0b; border-color: transparent; font-weight: 700; }
