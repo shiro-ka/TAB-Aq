@@ -1,4 +1,4 @@
-import { store, save, currentDesk, freeCell, fits, newKey, desktops, placeOn } from './store.js';
+import { store, save, currentDesk, freeCell, fits, newKey, desktops, placeOn, COLS, ROWS } from './store.js';
 import { mark, pathOf, folders, folderLabel, saveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
 import { WIDGETS } from './widgets.js';
@@ -31,6 +31,20 @@ export function placeWidget(kind, data, at) {
     Object.assign(it, spot);
     items.push(it);
     save(); render(); flash(it.k);
+}
+
+export function resize(it, w, h) {
+    const items = currentDesk();
+    const next = { ...it, w, h };
+    let spot = null;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        if (!fits(items, next, c, r, it)) continue;
+        const d = Math.abs(c - it.c) + Math.abs(r - it.r);
+        if (!spot || d < spot.d) spot = { c, r, d };
+    }
+    if (!spot) { toast('この大きさが入る空きがありません'); return; }
+    Object.assign(it, { w, h, c: spot.c, r: spot.r });
+    save(); render();
 }
 
 export function unplace(k) {

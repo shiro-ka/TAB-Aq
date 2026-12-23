@@ -8,7 +8,7 @@ import { openFolder } from './js/folder.js';
 import { openDrawer, renderDrawer } from './js/drawer.js';
 import { openSettings, applyLook } from './js/settings.js';
 import { setRender } from './js/bus.js';
-import { place, placeWidget, unplace, deleteMark, rename, relink, newBookmark, quickAdd, editLink, addLinkWidget, openUrl, prune, goPage } from './js/actions.js';
+import { place, placeWidget, resize, unplace, deleteMark, rename, relink, newBookmark, quickAdd, editLink, addLinkWidget, openUrl, prune, goPage } from './js/actions.js';
 
 const pagesEl = document.querySelector('.pages');
 const track = document.querySelector('.track');
@@ -85,6 +85,8 @@ function itemMenu(x, y, it) {
             entries.push({ label: '開く', run: () => openUrl(it.data.url) }, { label: '新しいタブで開く', run: () => openUrl(it.data.url, 'tab') }, '-');
             entries.push({ label: 'リンクを変える…', run: async () => { const d = await editLink(it); if (d) { it.data = d; save(); render(); } } });
         }
+        const sizes = (WIDGETS[it.widget]?.sizes || []).filter(([w, h]) => w !== size(it).w || h !== size(it).h);
+        if (sizes.length) entries.push(...sizes.map(([w, h]) => ({ label: `大きさを ${w}×${h} にする`, run: () => resize(it, w, h) })), '-');
         entries.push({ label: 'デスクトップから外す', run: () => unplace(it.k) });
         menu(x, y, entries);
         return;

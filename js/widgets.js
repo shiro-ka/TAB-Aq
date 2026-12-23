@@ -3,9 +3,9 @@ import { fillFavicon } from './favicon.js';
 import { save } from './store.js';
 
 export const WIDGETS = {
-    clock: { label: '時計', w: 3, h: 2 },
-    memo: { label: 'メモ', w: 4, h: 2 },
-    link: { label: 'リンク', w: 2, h: 1 }
+    clock: { label: '時計', w: 3, h: 2, sizes: [[2, 1], [3, 2], [4, 2]] },
+    memo: { label: 'メモ', w: 4, h: 2, sizes: [[2, 2], [4, 2], [4, 3], [6, 4]] },
+    link: { label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]] }
 };
 
 function tick(box) {

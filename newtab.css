@@ -52,8 +52,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .image .label { background: rgba(20, 23, 30, .78); }
 
 .widget { width: calc(100% - 12px); height: calc(100% - 12px); border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; cursor: grab; }
-.clock { justify-content: center; align-items: center; gap: 2px; }
-.clock-time { font-size: calc(var(--cell) * .5); font-weight: 300; font-variant-numeric: tabular-nums; }
+.clock { justify-content: center; align-items: center; gap: 2px; container-type: size; }
+.clock-time { font-size: min(32cqh, 17cqw); font-weight: 300; font-variant-numeric: tabular-nums; }
 .clock-date { font-size: 13px; color: var(--ink-soft); }
 .memo { padding: 10px 12px; gap: 4px; }
 .memo-head { font-size: 12px; color: var(--ink-soft); }
