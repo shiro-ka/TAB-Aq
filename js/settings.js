@@ -1,6 +1,6 @@
 import { el, button, overlay, toast, confirmBox } from './ui.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
-import { store, save, WALLS, CELLS, setWallpaper, setSync, refit } from './store.js';
+import { store, save, WALLS, CELLS, setWallpaper, setSync } from './store.js';
 import { folders, folderLabel, saveFolder } from './marks.js';
 import { render } from './bus.js';
 
@@ -114,8 +114,6 @@ export async function openSettings() {
     gridSel.addEventListener('change', () => {
         s.grid = gridSel.value;
         cellField.hidden = s.grid === 'fixed';
-        const left = refit();
-        if (left) toast(`入りきらない ${left} 個は、はみ出したまま残しています`);
         save(); render();
     });
     cellSel.addEventListener('change', () => { s.cell = Number(cellSel.value); save(); render(); });

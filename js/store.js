@@ -250,19 +250,3 @@ export function freeCell(items, it) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (fits(items, it, c, r)) return { c, r };
     return null;
 }
-
-export function refit() {
-    const b = bounds();
-    let left = 0;
-    for (const desk of store.layout.desktops) {
-        const out = desk.items.filter(it => it.c < b.c0 || it.r < b.r0 || it.c + size(it).w > b.c1 || it.r + size(it).h > b.r1);
-        const kept = desk.items.filter(it => !out.includes(it));
-        for (const it of out) {
-            const spot = freeCell(kept, it);
-            if (spot) Object.assign(it, spot);
-            else left++;
-            kept.push(it);
-        }
-    }
-    return left;
-}
