@@ -51,6 +51,20 @@ export async function openSettings() {
         toast(s.multi ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : '1枚目のデスクトップだけを出します（ほかのデスクトップは残っています）');
     });
 
+    const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
+    const starBox = el('input');
+    starBox.type = 'checkbox';
+    starBox.checked = s.autoStar;
+    star.append(starBox);
+    starBox.addEventListener('change', async () => {
+        if (starBox.checked) {
+            const ok = await browser.permissions.request({ permissions: ['tabs'] });
+            if (!ok) { starBox.checked = false; return; }
+        }
+        s.autoStar = starBox.checked;
+        save();
+    });
+
     const saveField = el('label', 'field', 'TABaq で作ったブックマークの既定の保存先');
     const saveSel = el('select');
     const current = await saveFolder(s.saveTo);
@@ -117,6 +131,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, saveField, wallField, fontField, act);
+    box.append(multi, star, saveField, wallField, fontField, act);
     multiBox.focus();
 }

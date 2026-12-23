@@ -8,8 +8,13 @@
         "96": "icons/icon-96.png"
     },
     "permissions": [
+        "activeTab",
         "bookmarks",
+        "menus",
         "storage"
+    ],
+    "optional_permissions": [
+        "tabs"
     ],
     "browser_specific_settings": {
         "gecko": {
@@ -27,12 +32,14 @@
             "48": "icons/icon-48.png",
             "96": "icons/icon-96.png"
         },
-        "default_title": "TABaq - ブックマークを開く"
+        "default_title": "TABaq",
+        "default_popup": "popup.html"
     },
     "background": {
         "scripts": [
             "background.js"
-        ]
+        ],
+        "type": "module"
     },
     "chrome_url_overrides": {
         "newtab": "newtab.html"

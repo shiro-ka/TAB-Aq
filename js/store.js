@@ -39,7 +39,7 @@ function firstLayout() {
 }
 
 function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', font: '' };
+    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false };
 }
 
 export async function loadStore() {
@@ -52,7 +52,7 @@ export async function loadStore() {
 
 let saveTimer = null;
 let writing = false;
-async function saveNow() {
+export async function saveNow() {
     writing = true;
     try {
         await browser.storage.local.set({ [LAYOUT_KEY]: store.layout, [SETTINGS_KEY]: store.settings });
@@ -87,6 +87,18 @@ browser.storage.onChanged.addListener((changes, area) => {
 
 export function desktops() {
     return store.settings.multi ? store.layout.desktops : [store.layout.desktops[0]];
+}
+
+export function placeOn(desk, ref, at) {
+    const items = desktops()[Math.min(desk, desktops().length - 1)].items;
+    const have = items.find(o => o.ref === ref);
+    if (have) return { have: have.k };
+    const it = { k: newKey('i'), ref };
+    const spot = at && fits(items, it, at.c, at.r) ? at : freeCell(items, it);
+    if (!spot) return { full: true };
+    Object.assign(it, spot);
+    items.push(it);
+    return { placed: it.k };
 }
 
 export function currentDesk() {

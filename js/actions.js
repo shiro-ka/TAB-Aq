@@ -1,4 +1,4 @@
-import { store, save, currentDesk, freeCell, fits, newKey, desktops } from './store.js';
+import { store, save, currentDesk, freeCell, fits, newKey, desktops, placeOn } from './store.js';
 import { mark, pathOf, folders, folderLabel, saveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
 import { WIDGETS } from './widgets.js';
@@ -12,17 +12,12 @@ export function flash(k) {
 }
 
 export function place(ref, at) {
-    const items = currentDesk();
-    const have = items.find(o => o.ref === ref);
     const m = mark(ref);
     if (!m) return;
-    if (have) { toast(`「${m.title}」はこのデスクトップにもう置いてあります`); flash(have.k); return; }
-    const it = { k: newKey('i'), ref };
-    const spot = at && fits(items, it, at.c, at.r) ? at : freeCell(items, it);
-    if (!spot) { toast('空いている升目がありません'); return; }
-    Object.assign(it, spot);
-    items.push(it);
-    save(); render(); flash(it.k);
+    const r = placeOn(store.page, ref, at);
+    if (r.have) { toast(`「${m.title}」はこのデスクトップにもう置いてあります`); flash(r.have); return; }
+    if (r.full) { toast('空いている升目がありません'); return; }
+    save(); render(); flash(r.placed);
     toast(`「${m.title}」を置きました`);
 }
 
