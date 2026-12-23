@@ -5,15 +5,15 @@ const MENU_MARK = 'tabaq-mark';
 const MENU_PAGE = 'tabaq-page';
 
 browser.menus.removeAll().then(() => {
-    browser.menus.create({ id: MENU_MARK, title: 'TABaq のデスクトップに置く', contexts: ['bookmark'] });
-    browser.menus.create({ id: MENU_PAGE, title: 'TABaq に置く', contexts: ['page', 'link'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
+    browser.menus.create({ id: MENU_MARK, title: 'TAB Aq のデスクトップに置く', contexts: ['bookmark'] });
+    browser.menus.create({ id: MENU_PAGE, title: 'TAB Aq に置く', contexts: ['page', 'link'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
 });
 
 browser.menus.onShown.addListener(async info => {
     if (!info.menuIds.includes(MENU_MARK) || !info.bookmarkId) return;
     await loadMarks();
     const m = mark(info.bookmarkId);
-    await browser.menus.update(MENU_MARK, { title: m && m.folder ? 'TABaq のデスクトップに置く（フォルダとして）' : 'TABaq のデスクトップに置く' });
+    await browser.menus.update(MENU_MARK, { title: m && m.folder ? 'TAB Aq のデスクトップに置く（フォルダとして）' : 'TAB Aq のデスクトップに置く' });
     browser.menus.refresh();
 });
 

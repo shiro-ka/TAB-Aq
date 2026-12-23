@@ -135,7 +135,7 @@ export async function editLink(it) {
         ok: it.data?.url ? '変える' : '置く',
         fields: [
             { name: 'title', label: '名前', value: it.data?.title || '', placeholder: '空ならサイトの名前' },
-            { name: 'url', label: 'URL', value: it.data?.url || '', placeholder: 'https://…', note: 'リンクのウィジェットは TABaq の中だけのもので、Firefox のブックマークには入りません' }
+            { name: 'url', label: 'URL', value: it.data?.url || '', placeholder: 'https://…', note: 'リンクのウィジェットは TAB Aq の中だけのもので、Firefox のブックマークには入りません' }
         ]
     });
     if (!got) return null;

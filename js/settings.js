@@ -79,7 +79,7 @@ export async function openSettings() {
             : '同期を始めました。ほかの Firefox でもオンにすると、この並びに揃います');
     });
 
-    const saveField = el('label', 'field', 'TABaq で作ったブックマークの既定の保存先');
+    const saveField = el('label', 'field', 'TAB Aq で作ったブックマークの既定の保存先');
     const saveSel = el('select');
     const current = await saveFolder(s.saveTo);
     if (s.saveTo !== current) { s.saveTo = current; save(); }
@@ -179,7 +179,7 @@ export async function openSettings() {
         backFile.value = '';
         if (!f) return;
         const data = await readBackup(f);
-        if (!data) { toast('TABaq のバックアップのファイルではありません'); return; }
+        if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
         const ok = await confirmBox({ title: 'バックアップから戻す', message: `${data.at.slice(0, 10)} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
         if (!ok) return;
         const r = await restoreBackup(data);

@@ -45,8 +45,8 @@ function firstLayout() {
         v: 1,
         desktops: [{
             items: [
-                { k: newKey('w'), widget: 'link', c: 0, r: 0, w: 2, h: 1, data: { title: 'TABaq (GitHub)', url: 'https://github.com/shiro-ka/TABaq' } },
-                { k: newKey('w'), widget: 'link', c: 0, r: 1, w: 2, h: 1, data: { title: 'TABaq issue窓', url: 'https://mado.blue/@ffffffflower.bsky.social/tabaq' } },
+                { k: newKey('w'), widget: 'link', c: 0, r: 0, w: 2, h: 1, data: { title: 'TAB Aq (GitHub)', url: 'https://github.com/shiro-ka/TABaq' } },
+                { k: newKey('w'), widget: 'link', c: 0, r: 1, w: 2, h: 1, data: { title: 'TAB Aq issue窓', url: 'https://mado.blue/@ffffffflower.bsky.social/tabaq' } },
                 { k: newKey('w'), widget: 'clock', c: 7, r: 0, w: 3, h: 2 }
             ]
         }]

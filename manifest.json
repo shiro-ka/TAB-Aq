@@ -1,6 +1,6 @@
 {
     "manifest_version": 3,
-    "name": "TABaq",
+    "name": "TAB Aq",
     "version": "2.0",
     "description": "新しいタブを水溶 .oO°",
     "icons": {
@@ -32,7 +32,7 @@
             "48": "icons/icon-48.png",
             "96": "icons/icon-96.png"
         },
-        "default_title": "TABaq",
+        "default_title": "TAB Aq",
         "default_popup": "popup.html"
     },
     "background": {
