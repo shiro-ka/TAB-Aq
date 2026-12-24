@@ -155,11 +155,19 @@ export function openUrl(url, how) {
     else browser.tabs.update({ url });
 }
 
-export function prune() {
+export async function prune() {
+    const unknown = new Set();
+    for (const d of store.layout.desktops) for (const o of d.items) if (o.ref && !mark(o.ref)) unknown.add(o.ref);
+    if (!unknown.size) return;
+    const gone = new Set();
+    for (const id of unknown) {
+        try { await browser.bookmarks.get(id); } catch { gone.add(id); }
+    }
+    if (!gone.size) return;
     let changed = false;
     for (const d of store.layout.desktops) {
         const before = d.items.length;
-        d.items = d.items.filter(o => !o.ref || mark(o.ref));
+        d.items = d.items.filter(o => !o.ref || !gone.has(o.ref));
         if (d.items.length !== before) changed = true;
     }
     if (changed) save();
