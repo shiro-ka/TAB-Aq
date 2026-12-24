@@ -162,7 +162,7 @@ track.addEventListener('pointerdown', e => {
 function swapTarget(it, c, r) {
     const s = size(it);
     if (s.w !== 1 || s.h !== 1) return null;
-    return currentDesk().find(o => o !== it && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
+    return currentDesk().find(o => o !== it && (!o.ref || mark(o.ref)) && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
 }
 
 const EDGE = 40;

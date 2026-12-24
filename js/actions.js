@@ -156,6 +156,7 @@ export function openUrl(url, how) {
 }
 
 export async function prune() {
+    if (store.settings.sync) return;
     const unknown = new Set();
     for (const d of store.layout.desktops) for (const o of d.items) if (o.ref && !mark(o.ref)) unknown.add(o.ref);
     if (!unknown.size) return;

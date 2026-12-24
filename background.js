@@ -1,5 +1,5 @@
 import { store, loadStore, saveNow, placeOn } from './js/store.js';
-import { loadMarks, mark, findByUrl, saveFolder, createMark } from './js/marks.js';
+import { loadMarks, mark, findByUrl, saveFolder, createMark, descendants } from './js/marks.js';
 
 const MENU_MARK = 'tabaq-mark';
 const MENU_PAGE = 'tabaq-page';
@@ -62,6 +62,32 @@ browser.bookmarks.onCreated.addListener(async (id, node) => {
     await loadStore();
     if (store.layout.desktops.some(d => d.items.some(o => o.ref === id))) return;
     signal(await placeRef(id, 0), tab.id);
+});
+
+const marksReady = loadMarks();
+
+function subtree(node, out) {
+    out.add(node.id);
+    for (const child of node.children || []) subtree(child, out);
+    return out;
+}
+
+browser.bookmarks.onRemoved.addListener(async (id, info) => {
+    await marksReady;
+    const gone = subtree(info.node || { id }, descendants(id));
+    await new Promise(r => setTimeout(r, 3000));
+    for (const ref of [...gone]) {
+        try { await browser.bookmarks.get(ref); gone.delete(ref); } catch {}
+    }
+    if (!gone.size) return;
+    await loadStore();
+    let changed = false;
+    for (const d of store.layout.desktops) {
+        const before = d.items.length;
+        d.items = d.items.filter(o => !o.ref || !gone.has(o.ref));
+        if (d.items.length !== before) changed = true;
+    }
+    if (changed) await saveNow();
 });
 
 browser.runtime.onMessage.addListener(async msg => {
