@@ -10,7 +10,7 @@ export function exportBackup() {
     const data = { app: 'tabaq', v: 2, at: new Date().toISOString(), layout: store.layout, settings: sharedSettings(store.settings), marks, wallpaper: store.wallpaper };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = `tabaq-${data.at.slice(0, 10)}.json`;
+    a.download = `tabaq-${new Date(data.at).toLocaleDateString('sv-SE')}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

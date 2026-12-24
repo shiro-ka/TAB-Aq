@@ -180,7 +180,7 @@ export async function openSettings() {
         if (!f) return;
         const data = await readBackup(f);
         if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
-        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${data.at.slice(0, 10)} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
+        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
         if (!ok) return;
         const r = await restoreBackup(data);
         o.remove();
