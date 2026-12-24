@@ -159,10 +159,10 @@ track.addEventListener('pointerdown', e => {
     drag = { node, it, id: e.pointerId, sx: e.clientX, sy: e.clientY, offC: Math.floor((e.clientX - r.left) / cell), offR: Math.floor((e.clientY - r.top) / cell), moved: false, ctrl: e.ctrlKey || e.metaKey };
 });
 
-function swapTarget(c, r) {
-    const s = size(drag.it);
+function swapTarget(it, c, r) {
+    const s = size(it);
     if (s.w !== 1 || s.h !== 1) return null;
-    return currentDesk().find(o => o !== drag.it && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
+    return currentDesk().find(o => o !== it && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
 }
 
 const EDGE = 40;
@@ -186,11 +186,12 @@ function edgeOf(x) {
 
 function carry(dir) {
     const d = drag;
-    if (!d) return;
+    if (!d) return false;
     const from = currentDesk();
     const to = desktops()[store.page + dir].items;
+    if (d.it.ref && to.some(o => o.ref === d.it.ref)) { toast('隣のデスクトップにもう置いてあります'); return false; }
     const spot = freeCell(to, d.it);
-    if (!spot) { toast('隣のデスクトップに空きがありません'); return; }
+    if (!spot) { toast('隣のデスクトップに空きがありません'); return false; }
     from.splice(from.indexOf(d.it), 1);
     Object.assign(d.it, spot);
     to.push(d.it);
@@ -202,6 +203,7 @@ function carry(dir) {
     d.slot = el('div', 'slot');
     grid.append(d.slot);
     d.target = { c: spot.c, r: spot.r };
+    return true;
 }
 
 function watchEdge(x) {
@@ -209,7 +211,7 @@ function watchEdge(x) {
     if (dir === drag.edge) return;
     clearTimeout(drag.edgeTimer);
     drag.edge = dir;
-    if (dir) drag.edgeTimer = setTimeout(() => { if (drag) { drag.edge = 0; carry(dir); } }, EDGE_WAIT);
+    if (dir) drag.edgeTimer = setTimeout(() => { if (drag) drag.edge = carry(dir) ? 0 : dir; }, EDGE_WAIT);
 }
 
 function grow(dc, dr) {
@@ -277,11 +279,11 @@ function follow(px, py) {
     drag.ghost.style.top = py - drag.offR * cell - cell / 2 + 'px';
     const at = cellAt(px, py);
     const f = currentFrame();
-    const c = at.c - drag.offC;
-    const r = at.r - drag.offR;
-    drag.target = { c, r };
     const s = size(drag.it);
-    const ok = fits(currentDesk(), drag.it, c, r) || !!swapTarget(c, r);
+    const c = f.cols ? Math.max(f.oc, Math.min(at.c - drag.offC, f.oc + f.cols - s.w)) : at.c - drag.offC;
+    const r = f.rows ? Math.max(f.or, Math.min(at.r - drag.offR, f.or + f.rows - s.h)) : at.r - drag.offR;
+    drag.target = { c, r };
+    const ok = fits(currentDesk(), drag.it, c, r) || !!swapTarget(drag.it, c, r);
     drag.slot.style.left = (c - f.oc) * cell + 4 + 'px';
     drag.slot.style.top = (r - f.or) * cell + 4 + 'px';
     drag.slot.style.width = s.w * cell - 8 + 'px';
@@ -311,7 +313,7 @@ addEventListener('pointerup', e => {
     const { c, r } = d.target;
     if (fits(currentDesk(), d.it, c, r)) { d.it.c = c; d.it.r = r; }
     else {
-        const other = swapTarget(c, r);
+        const other = swapTarget(d.it, c, r);
         if (other) { other.c = d.it.c; other.r = d.it.r; d.it.c = c; d.it.r = r; }
         else toast('そこには置けません（ほかのものと重なります）');
     }
