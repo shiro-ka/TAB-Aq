@@ -1,21 +1,30 @@
 const OTHER = 'unfiled_____';
 
 let nodes = new Map();
+let kids = new Map();
 let loaded = false;
 const listeners = new Set();
 
 export function onMarksChange(fn) { listeners.add(fn); }
 
-function walk(into, node, parentId) {
-    into.set(node.id, { id: node.id, title: node.title, url: node.url, parentId, folder: !node.url && node.type !== 'separator', separator: node.type === 'separator', index: node.index });
-    for (const child of node.children || []) walk(into, child, node.id);
+function walk(into, byParent, node, parentId) {
+    const n = { id: node.id, title: node.title, url: node.url, parentId, folder: !node.url && node.type !== 'separator', separator: node.type === 'separator', index: node.index };
+    into.set(node.id, n);
+    if (parentId) {
+        if (!byParent.has(parentId)) byParent.set(parentId, []);
+        byParent.get(parentId).push(n);
+    }
+    for (const child of node.children || []) walk(into, byParent, child, node.id);
 }
 
 export async function loadMarks() {
     const [root] = await browser.bookmarks.getTree();
     const next = new Map();
-    walk(next, root, null);
+    const byParent = new Map();
+    walk(next, byParent, root, null);
+    for (const list of byParent.values()) list.sort((a, b) => a.index - b.index);
     nodes = next;
+    kids = byParent;
     loaded = true;
 }
 
@@ -34,7 +43,7 @@ for (const ev of ['onCreated', 'onRemoved', 'onChanged', 'onMoved']) browser.boo
 export function mark(id) { return nodes.get(id); }
 
 export function childrenOf(id) {
-    return [...nodes.values()].filter(n => n.parentId === id && !n.separator).sort((a, b) => a.index - b.index);
+    return (kids.get(id) || []).filter(n => !n.separator);
 }
 
 export function pathOf(id) {
@@ -100,12 +109,18 @@ export async function relinkMark(id, url) {
     await loadMarks();
 }
 
+export function isFixed(id) {
+    return /_{3,}$/.test(id);
+}
+
+export function countInside(id) {
+    let n = 0;
+    for (const x of descendants(id)) if (x !== id && mark(x) && !mark(x).folder) n++;
+    return n;
+}
+
 export function descendants(id) {
     const out = new Set([id]);
-    let grew = true;
-    while (grew) {
-        grew = false;
-        for (const n of nodes.values()) if (out.has(n.parentId) && !out.has(n.id)) { out.add(n.id); grew = true; }
-    }
+    for (const x of out) for (const n of kids.get(x) || []) out.add(n.id);
     return out;
 }

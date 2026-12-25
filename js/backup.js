@@ -1,5 +1,5 @@
 import { store, change, setWallpaper, setPage } from './store.js';
-import { sharedSettings } from './state.js';
+import { sharedSettings, isWebUrl, cleanWallpaper } from './state.js';
 import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark } from './marks.js';
 
 export function exportBackup(from = { layout: store.layout, settings: store.settings, wallpaper: store.wallpaper }, name = 'tabaq') {
@@ -26,14 +26,16 @@ export async function readBackup(file) {
 export async function restoreBackup(data) {
     await loadMarks();
     let folder = null;
-    let made = 0, lost = 0;
+    let made = 0, lost = 0, unsafe = 0;
     const layout = structuredClone(data.layout);
+    try {
     for (const d of layout.desktops) {
         const keep = [];
         for (const it of d.items || []) {
             if (!it.ref || mark(it.ref)) { keep.push(it); continue; }
             const m = data.marks?.[it.ref];
             if (!m?.url) { lost++; continue; }
+            if (!isWebUrl(m.url)) { unsafe++; continue; }
             const have = findByUrl(m.url);
             if (have) it.ref = have.id;
             else {
@@ -45,9 +47,15 @@ export async function restoreBackup(data) {
         }
         d.items = keep;
     }
+    } catch (e) {
+        e.made = made;
+        throw e;
+    }
     if (folder && folder !== store.settings.saveTo) change({ t: 'set', values: { saveTo: folder } });
     await change({ t: 'replace', layout, settings: data.settings || {}, why: 'バックアップから戻す前' }).done;
     setPage(0);
-    await setWallpaper(data.wallpaper || null);
-    return { made, lost };
+    const wall = data.wallpaper ? cleanWallpaper(data.wallpaper) : null;
+    if (data.wallpaper && !wall) unsafe++;
+    else await setWallpaper(wall);
+    return { made, lost, unsafe };
 }

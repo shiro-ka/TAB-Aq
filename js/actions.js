@@ -1,9 +1,10 @@
 import { store, change, currentDeskId, newKey, setPage } from './store.js';
 import { WIDGETS } from './state.js';
-import { mark, pathOf, folders, folderLabel, ensureSaveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants } from './marks.js';
+import { mark, pathOf, folders, folderLabel, ensureSaveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants, isFixed, countInside } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
 
 export function flash(k) {
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     requestAnimationFrame(() => {
         const n = document.querySelector(`.page.current [data-k="${k}"] > *`);
         n?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 400 });
@@ -51,10 +52,12 @@ export function unplace(k) {
 export async function deleteMark(id) {
     const m = mark(id);
     if (!m) return;
+    if (isFixed(id)) { toast(`「${m.title}」は Firefox が用意したフォルダなので削除できません`); return; }
+    const inside = m.folder ? countInside(id) : 0;
     const placed = store.layout.desktops.some(d => d.items.some(o => o.ref === id));
     const ok = await confirmBox({
         title: `「${m.title}」をブックマークから削除します`,
-        message: (m.folder ? 'フォルダの中のブックマークもまとめて削除します。' : '') + `Firefox のブックマーク（${pathOf(id) || 'いちばん上'}）から消えます。` + (placed ? 'デスクトップに置いてあるアイコンも消えます。' : ''),
+        message: (m.folder ? (inside ? `フォルダの中のブックマーク ${inside} 件もまとめて削除します。` : '中は空です。') : '') + `Firefox のブックマーク（${pathOf(id) || 'いちばん上'}）から消えます。` + (placed ? 'デスクトップに置いてあるアイコンも消えます。' : ''),
         ok: '削除する',
         danger: true
     });
@@ -68,13 +71,17 @@ export async function deleteMark(id) {
 
 export async function rename(id) {
     const m = mark(id);
+    if (!m) return;
+    if (isFixed(id)) { toast(`「${m.title}」は Firefox が用意したフォルダなので名前を変えられません`); return; }
     const got = await formBox({ title: '名前を変える', ok: '変える', fields: [{ name: 'title', label: '名前', value: m.title }] });
-    if (!got || !got.title) return;
+    if (!got) return;
+    if (!got.title.trim()) { toast('名前を空にはできません'); return; }
     try { await renameMark(id, got.title); } catch { toast('名前を変えられませんでした'); }
 }
 
 export async function relink(id) {
     const m = mark(id);
+    if (!m) return;
     const got = await formBox({ title: 'URL を変える', ok: '変える', fields: [{ name: 'url', label: 'URL', value: m.url }] });
     if (!got) return;
     if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return; }
@@ -145,10 +152,13 @@ export async function addLinkWidget(at) {
 }
 
 export function openUrl(url, how) {
-    if (how === 'tab') browser.tabs.create({ url, active: true });
-    else if (how === 'back') browser.tabs.create({ url, active: false });
-    else if (how === 'window') browser.windows.create({ url });
-    else browser.tabs.update({ url });
+    if (!/^(https?|ftp|file|data|about|moz-extension):/i.test(url || '')) { toast('この URL は TAB Aq からは開けません。Firefox のブックマークから開いてください'); return; }
+    let p;
+    if (how === 'tab') p = browser.tabs.create({ url, active: true });
+    else if (how === 'back') p = browser.tabs.create({ url, active: false });
+    else if (how === 'window') p = browser.windows.create({ url });
+    else p = browser.tabs.update({ url });
+    Promise.resolve(p).catch(() => toast('開けませんでした'));
 }
 
 export function goPage(i) { setPage(i); }

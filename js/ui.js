@@ -47,19 +47,25 @@ addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (document.querySelector('.menu')) { closeMenu(); return; }
     const o = [...document.querySelectorAll('.overlay')].pop();
-    if (o) { o.remove(); return; }
+    if (o) { dismiss(o); return; }
     document.querySelector('.drawer')?.classList.remove('open');
 });
 
-export function overlay(content) {
+function dismiss(o) {
+    o.remove();
+    o.onDismiss?.();
+}
+
+export function overlay(content, onDismiss) {
     const o = el('div', 'overlay');
-    o.addEventListener('pointerdown', e => { if (e.target === o) o.remove(); });
+    o.onDismiss = onDismiss;
+    o.addEventListener('pointerdown', e => { if (e.target === o) dismiss(o); });
     o.append(content);
     document.body.append(o);
     return o;
 }
 
-export function closeOverlays() { document.querySelectorAll('.overlay').forEach(o => o.remove()); }
+export function closeOverlays() { document.querySelectorAll('.overlay').forEach(dismiss); }
 
 export function confirmBox({ title, message, ok, danger }) {
     return new Promise(resolve => {
@@ -68,7 +74,7 @@ export function confirmBox({ title, message, ok, danger }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions');
-        const o = overlay(box);
+        const o = overlay(box, () => resolve(false));
         const done = v => { o.remove(); resolve(v); };
         const no = button('btn', 'やめる', () => done(false));
         act.append(no, button('btn ' + (danger ? 'warn' : 'primary'), ok, () => done(true)));
@@ -84,9 +90,8 @@ export function choiceBox({ title, message, choices }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions choices');
-        const o = overlay(box);
+        const o = overlay(box, () => resolve(null));
         const done = v => { o.remove(); resolve(v); };
-        o.addEventListener('pointerdown', e => { if (e.target === o) resolve(null); });
         const buttons = choices.map(c => button('btn ' + (c.cls || ''), c.label, () => done(c.value)));
         act.append(...buttons);
         box.append(act);
@@ -124,7 +129,7 @@ export function formBox({ title, fields, ok }) {
             box.append(label);
         }
         const act = el('div', 'actions');
-        const o = overlay(box);
+        const o = overlay(box, () => resolve(null));
         act.append(button('btn', 'やめる', () => { o.remove(); resolve(null); }));
         const go = el('button', 'btn primary', ok);
         go.type = 'submit';

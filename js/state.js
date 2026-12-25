@@ -83,7 +83,7 @@ export function shownDesktops(state) {
 }
 
 const isInt = v => Number.isInteger(v) && Math.abs(v) < 100000;
-const isWebUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
+export const isWebUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
 
 function cleanItem(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.k !== 'string' || !raw.k) return null;

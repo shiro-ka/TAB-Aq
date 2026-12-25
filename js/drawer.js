@@ -16,14 +16,18 @@ export function openDrawer() {
 
 export function closeDrawer() { drawer.classList.remove('open'); }
 
+const SHOW = 300;
+
 export function renderDrawer() {
     if (!drawer.classList.contains('open')) return;
     const q = search.value.trim().toLowerCase();
     const on = new Set(currentItems().map(o => o.ref));
     const rows = [];
+    let more = 0;
     for (const m of allMarks()) {
         const where = pathOf(m.id);
         if (q && !((m.title || '').toLowerCase().includes(q) || (m.url || '').toLowerCase().includes(q) || where.toLowerCase().includes(q))) continue;
+        if (rows.length >= SHOW) { more++; continue; }
         const row = el('div', 'row');
         row.draggable = true;
         row.tabIndex = 0;
@@ -39,8 +43,8 @@ export function renderDrawer() {
         row.addEventListener('click', () => place(m.id));
         row.addEventListener('keydown', e => { if (e.key === 'Enter') place(m.id); });
         rows.push(row);
-        if (rows.length >= 300) break;
     }
+    if (more) rows.push(el('div', 'row-more', `ほか ${more} 件。検索で絞れます`));
     list.replaceChildren(...rows);
 }
 

@@ -1,6 +1,6 @@
 import { store, loadStore, change, desktops, currentItems, currentDeskId, setPage, newKey, onStoreChange, onSyncState } from './js/store.js';
 import { size, fits as fitsIn, growth, COLS, ROWS } from './js/state.js';
-import { loadMarks, mark, onMarksChange } from './js/marks.js';
+import { loadMarks, mark, onMarksChange, isFixed } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
 import { el, button, menu, toast } from './js/ui.js';
 import { iconNode } from './js/icons.js';
@@ -146,9 +146,10 @@ function itemMenu(x, y, it) {
     const entries = [{ head: m.folder ? 'フォルダ' : m.url }];
     if (m.folder) entries.push({ label: '開く', run: () => openFolder(it.ref) });
     else entries.push({ label: '開く', run: () => openUrl(m.url) }, { label: '新しいタブで開く', run: () => openUrl(m.url, 'tab') }, { label: '新しいウィンドウで開く', run: () => openUrl(m.url, 'window') });
-    entries.push('-', { label: '名前を変える…', run: () => rename(it.ref) });
+    if (!isFixed(it.ref)) entries.push('-', { label: '名前を変える…', run: () => rename(it.ref) });
     if (!m.folder) entries.push({ label: 'URL を変える…', run: () => relink(it.ref) });
-    entries.push('-', { label: 'デスクトップから外す', run: () => unplace(it.k) }, { label: 'ブックマークを削除…', danger: true, run: () => deleteMark(it.ref) });
+    entries.push('-', { label: 'デスクトップから外す', run: () => unplace(it.k) });
+    if (!isFixed(it.ref)) entries.push({ label: 'ブックマークを削除…', danger: true, run: () => deleteMark(it.ref) });
     menu(x, y, entries);
 }
 
@@ -417,7 +418,11 @@ document.querySelector('.bar-add').addEventListener('click', e => {
 document.querySelector('.bar-drawer').addEventListener('click', openDrawer);
 document.querySelector('.bar-settings').addEventListener('click', openSettings);
 
-addEventListener('resize', render);
+let resizeFrame = 0;
+addEventListener('resize', () => {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; render(); });
+});
 onMarksChange(render);
 onStoreChange(render);
 

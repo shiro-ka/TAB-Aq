@@ -1,5 +1,5 @@
 import { el, button, overlay, menu, closeOverlays } from './ui.js';
-import { mark, childrenOf, pathOf } from './marks.js';
+import { mark, childrenOf, pathOf, isFixed } from './marks.js';
 import { iconNode } from './icons.js';
 import { place, deleteMark, rename, relink, openUrl } from './actions.js';
 import { onMarksChange } from './marks.js';
@@ -44,9 +44,10 @@ export function openFolder(id) {
                 const entries = [{ head: k.folder ? 'フォルダ・' + (pathOf(k.id) || '') : pathOf(k.id) }];
                 if (k.folder) entries.push({ label: '開く', run: () => { stack.push(k.id); draw(); } });
                 else entries.push({ label: '開く', run: () => openUrl(k.url) }, { label: '新しいタブで開く', run: () => openUrl(k.url, 'tab') }, { label: '新しいウィンドウで開く', run: () => openUrl(k.url, 'window') });
-                entries.push('-', { label: 'デスクトップに置く', run: () => { closeOverlays(); place(k.id); } }, { label: '名前を変える…', run: () => rename(k.id) });
+                entries.push('-', { label: 'デスクトップに置く', run: () => { closeOverlays(); place(k.id); } });
+                if (!isFixed(k.id)) entries.push({ label: '名前を変える…', run: () => rename(k.id) });
                 if (!k.folder) entries.push({ label: 'URL を変える…', run: () => relink(k.id) });
-                entries.push('-', { label: 'ブックマークを削除…', danger: true, run: () => deleteMark(k.id) });
+                if (!isFixed(k.id)) entries.push('-', { label: 'ブックマークを削除…', danger: true, run: () => deleteMark(k.id) });
                 menu(e.clientX, e.clientY, entries);
             });
             grid.append(ic);
