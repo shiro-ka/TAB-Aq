@@ -24,6 +24,7 @@ export async function readBackup(file) {
 }
 
 export async function restoreBackup(data) {
+    if (!data.layout.desktops.length) throw new Error('empty backup');
     await loadMarks();
     let folder = null;
     let made = 0, lost = 0, unsafe = 0;

@@ -240,6 +240,7 @@ export async function openSettings() {
         if (!f) return;
         const data = await readBackup(f);
         if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
+        if (!data.layout.desktops.length) { toast('このバックアップは中身が空なので読み込みませんでした。今の並びはそのままです'); return; }
         const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', error: true });
         if (!ok) return;
         let r;
