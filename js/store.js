@@ -6,7 +6,8 @@ const KEYS = {
     wallpaper: 'tabaq-wallpaper',
     rev: 'tabaq-rev',
     sync: 'tabaq-sync-state',
-    before: 'tabaq-before'
+    before: 'tabaq-before',
+    pre: 'tabaq-pre-v2'
 };
 
 export const store = {
@@ -15,6 +16,7 @@ export const store = {
     wallpaper: null,
     syncState: { dirty: false, error: null },
     before: null,
+    pre: null,
     page: 0,
     viewCols: COLS
 };
@@ -57,6 +59,7 @@ export async function loadStore() {
     store.wallpaper = cleanWallpaper(got[KEYS.wallpaper]);
     store.syncState = got[KEYS.sync] || { dirty: false, error: null };
     store.before = got[KEYS.before] || null;
+    store.pre = got[KEYS.pre] || null;
     rebuild();
     if (!got[KEYS.layout]) send({ t: 'noop' }).catch(() => {});
 }
@@ -144,6 +147,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     }
     if (KEYS.wallpaper in changes) { store.wallpaper = cleanWallpaper(changes[KEYS.wallpaper].newValue); changed = true; }
     if (KEYS.before in changes) { store.before = changes[KEYS.before].newValue || null; changed = true; }
+    if (KEYS.pre in changes) { store.pre = changes[KEYS.pre].newValue || null; changed = true; }
     if (KEYS.sync in changes) {
         const prev = store.syncState;
         store.syncState = changes[KEYS.sync].newValue || { dirty: false, error: null };

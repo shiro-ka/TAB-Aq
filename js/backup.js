@@ -2,16 +2,17 @@ import { store, change, setWallpaper, setPage } from './store.js';
 import { sharedSettings } from './state.js';
 import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark } from './marks.js';
 
-export function exportBackup() {
+export function exportBackup(from = { layout: store.layout, settings: store.settings, wallpaper: store.wallpaper }, name = 'tabaq') {
+    const layout = from.layout && Array.isArray(from.layout.desktops) ? from.layout : { desktops: [] };
     const marks = {};
-    for (const d of store.layout.desktops) for (const it of d.items) {
-        const m = it.ref && mark(it.ref);
+    for (const d of layout.desktops) for (const it of d?.items || []) {
+        const m = it?.ref && mark(it.ref);
         if (m) marks[it.ref] = m.folder ? { folder: true, title: m.title } : { title: m.title, url: m.url };
     }
-    const data = { app: 'tabaq', v: 2, at: new Date().toISOString(), layout: store.layout, settings: sharedSettings(store.settings), marks, wallpaper: store.wallpaper };
+    const data = { app: 'tabaq', v: 2, at: new Date().toISOString(), layout, settings: sharedSettings(from.settings || {}), marks, wallpaper: from.wallpaper || null };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = `tabaq-${new Date(data.at).toLocaleDateString('sv-SE')}.json`;
+    a.download = `${name}-${new Date(data.at).toLocaleDateString('sv-SE')}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

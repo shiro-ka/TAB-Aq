@@ -7,7 +7,8 @@ export const KEYS = {
     rev: 'tabaq-rev',
     sync: 'tabaq-sync-state',
     before: 'tabaq-before',
-    me: 'tabaq-instance'
+    me: 'tabaq-instance',
+    pre: 'tabaq-pre-v2'
 };
 
 const V2 = 'tabaq-v2-';
@@ -44,6 +45,7 @@ function hash(text) {
 async function load() {
     if (state) return;
     const got = await browser.storage.local.get(Object.values(KEYS));
+    if (!got[KEYS.pre] && !(KEYS.rev in got) && (got[KEYS.layout] || got[KEYS.settings])) await keepPre(got);
     const settings = cleanSettings(got[KEYS.settings]);
     const fresh = !got[KEYS.layout];
     state = { layout: cleanLayout(got[KEYS.layout] || firstLayout(), settings), settings };
@@ -56,6 +58,17 @@ async function load() {
         if (syncState.dirty) scheduleSync(0);
         else run(() => pull());
     }
+}
+
+async function keepPre(got) {
+    let sync = {};
+    try {
+        const all = await browser.storage.sync.get(null);
+        for (const k of Object.keys(all)) if (k.startsWith(LEGACY)) sync[k] = all[k];
+    } catch {}
+    const pre = { at: Date.now(), layout: got[KEYS.layout] ?? null, settings: got[KEYS.settings] ?? null, sync };
+    if (got[KEYS.wallpaper]) pre.wallpaper = got[KEYS.wallpaper];
+    await browser.storage.local.set({ [KEYS.pre]: pre });
 }
 
 async function commit(extra = {}) {
@@ -82,6 +95,7 @@ export function change(op) {
         if (op.t === 'noop') return reply(null);
         if (op.t === 'sync-on') return reply(await syncOn(op.use));
         if (op.t === 'restore-before') return reply(await restoreBefore());
+        if (op.t === 'restore-pre') return reply(await restorePre());
         const work = { layout: structuredClone(state.layout), settings: { ...state.settings } };
         const wasSync = state.settings.sync;
         const result = apply(work, op);
@@ -295,6 +309,19 @@ async function restoreBefore() {
     const settings = cleanSettings({ ...sharedSettings(b.settings || {}), ...keep }, state.settings);
     const extra = snapshot('戻す前', state.layout, state.settings);
     state = { layout: cleanLayout(b.layout, settings), settings };
+    await commit(extra);
+    if (state.settings.sync) { await setSyncState({ dirty: true }); scheduleSync(); }
+    return { restored: true };
+}
+
+async function restorePre() {
+    const got = await browser.storage.local.get(KEYS.pre);
+    const p = got[KEYS.pre];
+    if (!p?.layout) return { none: true };
+    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, state.settings[k]]));
+    const settings = cleanSettings({ ...sharedSettings(p.settings || {}), ...keep }, state.settings);
+    const extra = snapshot('更新前の並びに戻す前', state.layout, state.settings);
+    state = { layout: cleanLayout(p.layout, settings), settings };
     await commit(extra);
     if (state.settings.sync) { await setSyncState({ dirty: true }); scheduleSync(); }
     return { restored: true };

@@ -146,8 +146,26 @@ export async function openSettings() {
             } catch { toast('戻せませんでした'); }
         }));
     };
+    const preField = el('div', 'field before-field');
+    const showPre = () => {
+        const p = store.pre;
+        preField.hidden = !p?.layout;
+        if (preField.hidden) return;
+        const when = new Date(p.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const row = el('div', 'btn-row');
+        preField.replaceChildren(el('span', null, `この版に更新する前の並び（${when}）`), row);
+        row.append(button('btn', '書き出す', () => exportBackup({ layout: p.layout, settings: p.settings, wallpaper: p.wallpaper }, 'tabaq-before-update')), button('btn', '戻す', async () => {
+            const ok = await confirmBox({ title: '更新する前の並びに戻す', message: '今の並びと入れ替えます。今の並びは「残してある並び」として残すので、そこから戻せます。', ok: '戻す' });
+            if (!ok) return;
+            try {
+                const r = await ask({ t: 'restore-pre' });
+                toast(r?.restored ? '更新する前の並びに戻しました' : '更新する前の並びがありません');
+            } catch { toast('戻せませんでした'); }
+        }));
+    };
+    showPre();
     showBefore();
-    const offBefore = onStoreChange(() => box.isConnected ? showBefore() : offBefore());
+    const offBefore = onStoreChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); });
 
     const saveField = el('label', 'field', 'TAB Aq で作ったブックマークの既定の保存先');
     const saveSel = el('select');
@@ -268,6 +286,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, gridField, cellField, star, sync, syncNote, beforeField, saveField, wallField, fontField, backField, act);
+    box.append(multi, gridField, cellField, star, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
     multiBox.focus();
 }
