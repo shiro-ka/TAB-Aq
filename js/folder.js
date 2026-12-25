@@ -1,8 +1,7 @@
 import { el, button, overlay, menu, closeOverlays } from './ui.js';
-import { mark, childrenOf, pathOf } from './marks.js';
+import { mark, childrenOf, pathOf, onMarksChange } from './marks.js';
 import { markButton } from './mark-button.js';
 import { place, openUrl, openHow, markEntries } from './actions.js';
-import { onMarksChange } from './marks.js';
 
 let redraw = null;
 onMarksChange(() => redraw?.());
@@ -11,13 +10,11 @@ export function openFolder(id) {
     const stack = [id];
     const panel = el('div', 'dialog wide');
     panel.setAttribute('role', 'dialog');
-    const o = overlay(panel);
-    const observer = new MutationObserver(() => { if (!o.isConnected) { redraw = null; observer.disconnect(); } });
-    observer.observe(document.body, { childList: true });
+    const o = overlay(panel, () => { redraw = null; });
 
     function draw() {
         while (stack.length && !mark(stack[stack.length - 1])) stack.pop();
-        if (!stack.length) { o.remove(); return; }
+        if (!stack.length) { o.close(); return; }
         const cur = stack[stack.length - 1];
         panel.replaceChildren();
         const head = el('div', 'dialog-head');

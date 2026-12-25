@@ -9,7 +9,7 @@ import { openFolder } from './js/folder.js';
 import { openDrawer, renderDrawer } from './js/drawer.js';
 import { openSettings, syncLine } from './js/settings.js';
 import { applyLook } from './js/look.js';
-import { place, placeWidget, resize, unplace, newBookmark, quickAdd, askLink, addLinkWidget, openUrl, openHow, markEntries } from './js/actions.js';
+import { place, resize, unplace, newBookmark, quickAdd, askLink, addWidget, widgetAsks, openUrl, openHow, markEntries } from './js/actions.js';
 
 const axes = () => growth(store.settings);
 const fits = (items, it, c, r, ignore) => fitsIn(store.settings, items, it, c, r, ignore);
@@ -152,9 +152,7 @@ function addMenu(x, y, at) {
         { label: '新しいブックマークを作って置く…', run: () => newBookmark(null, at) },
         { label: 'ブックマークから選んで置く', run: openDrawer },
         '-',
-        { label: 'リンクのウィジェットを置く…', run: () => addLinkWidget(at) },
-        { label: '時計のウィジェットを置く', run: () => placeWidget('clock', null, at) },
-        { label: 'メモのウィジェットを置く', run: () => placeWidget('memo', null, at) },
+        ...Object.keys(WIDGETS).map(kind => ({ label: `${WIDGETS[kind].label}のウィジェットを置く${widgetAsks(kind) ? '…' : ''}`, run: () => addWidget(kind, at) })),
         '-',
         { label: '設定', run: openSettings }
     ]);

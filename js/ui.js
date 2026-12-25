@@ -17,9 +17,13 @@ export function toast(msg) {
     document.querySelector('.toast')?.remove();
     const t = el('div', 'toast', msg);
     t.setAttribute('role', 'status');
-    document.body.append(t);
+    topLayer().append(t);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.remove(), 2800);
+}
+
+function topLayer() {
+    return [...document.querySelectorAll('dialog.overlay[open]')].pop() || document.body;
 }
 
 export function closeMenu() { document.querySelector('.menu')?.remove(); }
@@ -35,7 +39,7 @@ export function menu(x, y, entries) {
         b.setAttribute('role', 'menuitem');
         m.append(b);
     }
-    document.body.append(m);
+    topLayer().append(m);
     const r = m.getBoundingClientRect();
     m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
     m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
@@ -45,27 +49,23 @@ export function menu(x, y, entries) {
 addEventListener('pointerdown', e => { if (!e.target.closest('.menu')) closeMenu(); });
 addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (document.querySelector('.menu')) { closeMenu(); return; }
-    const layer = [...document.querySelectorAll('.overlay')].pop();
-    if (layer) { dismiss(layer); return; }
-    document.querySelector('.drawer')?.classList.remove('open');
-});
+    if (document.querySelector('.menu')) { e.preventDefault(); closeMenu(); }
+}, true);
 
-function dismiss(layer) {
-    layer.remove();
-    layer.onDismiss?.();
-}
-
-export function overlay(content, onDismiss) {
-    const layer = el('div', 'overlay');
-    layer.onDismiss = onDismiss;
-    layer.addEventListener('pointerdown', e => { if (e.target === layer) dismiss(layer); });
+export function overlay(content, onClose) {
+    const layer = el('dialog', 'overlay');
+    layer.addEventListener('pointerdown', e => { if (e.target === layer) layer.close(); });
+    layer.addEventListener('close', () => {
+        layer.remove();
+        onClose?.(layer.returnValue);
+    }, { once: true });
     layer.append(content);
     document.body.append(layer);
+    layer.showModal();
     return layer;
 }
 
-export function closeOverlays() { document.querySelectorAll('.overlay').forEach(dismiss); }
+export function closeOverlays() { document.querySelectorAll('dialog.overlay[open]').forEach(layer => layer.close()); }
 
 export function confirmBox({ title, message, ok, error }) {
     return new Promise(resolve => {
@@ -74,10 +74,9 @@ export function confirmBox({ title, message, ok, error }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions');
-        const layer = overlay(box, () => resolve(false));
-        const done = v => { layer.remove(); resolve(v); };
-        const no = button('btn', 'やめる', () => done(false));
-        act.append(no, button('btn ' + (error ? 'error' : 'primary'), ok, () => done(true)));
+        const layer = overlay(box, v => resolve(v === 'ok'));
+        const no = button('btn', 'やめる', () => layer.close());
+        act.append(no, button('btn ' + (error ? 'error' : 'primary'), ok, () => layer.close('ok')));
         box.append(act);
         no.focus();
     });
@@ -90,9 +89,9 @@ export function choiceBox({ title, message, choices }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions choices');
-        const layer = overlay(box, () => resolve(null));
-        const done = v => { layer.remove(); resolve(v); };
-        const buttons = choices.map(c => button('btn ' + (c.cls || ''), c.label, () => done(c.value)));
+        let picked = null;
+        const layer = overlay(box, () => resolve(picked));
+        const buttons = choices.map(c => button('btn ' + (c.cls || ''), c.label, () => { picked = c.value; layer.close(); }));
         act.append(...buttons);
         box.append(act);
         buttons[buttons.length - 1].focus();
@@ -154,18 +153,18 @@ export function formBox({ title, fields, ok }) {
             box.append(label);
         }
         const act = el('div', 'actions');
-        const layer = overlay(box, () => resolve(null));
-        act.append(button('btn', 'やめる', () => { layer.remove(); resolve(null); }));
+        let out = null;
+        const layer = overlay(box, () => resolve(out));
+        act.append(button('btn', 'やめる', () => layer.close()));
         const go = el('button', 'btn primary', ok);
         go.type = 'submit';
         act.append(go);
         box.append(act);
         box.addEventListener('submit', e => {
             e.preventDefault();
-            const out = {};
+            out = {};
             for (const [k, v] of Object.entries(inputs)) out[k] = v.value.trim();
-            layer.remove();
-            resolve(out);
+            layer.close();
         });
         (Object.values(inputs).find(i => !i.value) || Object.values(inputs)[0])?.focus();
     });

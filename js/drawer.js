@@ -50,4 +50,7 @@ export function renderDrawer() {
 
 search.addEventListener('input', renderDrawer);
 document.querySelector('.drawer-close').addEventListener('click', closeDrawer);
+addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog.overlay[open]')) closeDrawer();
+});
 onMarksChange(renderDrawer);

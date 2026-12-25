@@ -19,9 +19,12 @@ export const WALLS = [
 ];
 
 export const WIDGETS = {
+    link: {
+        label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]], url: d => d?.url,
+        clean: d => isWebUrl(d.url) ? { title: typeof d.title === 'string' ? d.title : '', url: d.url } : null
+    },
     clock: { label: '時計', w: 3, h: 2, sizes: [[2, 1], [3, 2], [4, 2]] },
-    memo: { label: 'メモ', w: 4, h: 2, sizes: [[2, 2], [4, 2], [4, 3], [6, 4]] },
-    link: { label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]], url: d => d?.url }
+    memo: { label: 'メモ', w: 4, h: 2, sizes: [[2, 2], [4, 2], [4, 3], [6, 4]], clean: d => ({ text: typeof d.text === 'string' ? d.text : '' }) }
 };
 
 export function newKey(prefix) {
@@ -103,12 +106,10 @@ function cleanItem(raw) {
         const ok = sizes.some(([w, h]) => w === raw.w && h === raw.h);
         it.w = ok ? raw.w : WIDGETS[raw.widget].w;
         it.h = ok ? raw.h : WIDGETS[raw.widget].h;
-        const d = raw.data && typeof raw.data === 'object' ? raw.data : {};
-        if (raw.widget === 'link') {
-            if (!isWebUrl(d.url)) return null;
-            it.data = { title: typeof d.title === 'string' ? d.title : '', url: d.url };
-        } else if (raw.widget === 'memo') {
-            it.data = { text: typeof d.text === 'string' ? d.text : '' };
+        const clean = WIDGETS[raw.widget].clean;
+        if (clean) {
+            it.data = clean(raw.data && typeof raw.data === 'object' ? raw.data : {});
+            if (!it.data) return null;
         }
     } else return null;
     if (isInt(raw.c) && isInt(raw.r)) { it.c = raw.c; it.r = raw.r; }

@@ -12,14 +12,14 @@ function tick(box) {
 }
 setInterval(() => document.querySelectorAll('.clock').forEach(tick), 5000);
 
-export function widgetNode(it) {
-    if (it.widget === 'clock') {
+const NODES = {
+    clock() {
         const w = el('div', 'widget clock');
         w.append(el('div', 'clock-time'), el('div', 'clock-date'));
         tick(w);
         return w;
-    }
-    if (it.widget === 'memo') {
+    },
+    memo(it) {
         const w = el('div', 'widget memo');
         const ta = el('textarea');
         ta.value = it.data?.text || '';
@@ -29,8 +29,8 @@ export function widgetNode(it) {
         ta.addEventListener('pointerdown', e => e.stopPropagation());
         w.append(el('div', 'memo-head', 'メモ'), ta);
         return w;
-    }
-    if (it.widget === 'link') {
+    },
+    link(it) {
         const w = el('div', 'widget link');
         const icon = el('span', 'thumb');
         fillFavicon(icon, it.data?.url, it.data?.title);
@@ -40,5 +40,8 @@ export function widgetNode(it) {
         w.title = it.data?.url || '';
         return w;
     }
-    return el('div', 'widget');
+};
+
+export function widgetNode(it) {
+    return NODES[it.widget]?.(it) || el('div', 'widget');
 }

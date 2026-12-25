@@ -221,7 +221,7 @@ export async function openSettings() {
         if (!ok) return;
         let r;
         try { r = await restoreBackup(data); } catch (e) { toast(e.made ? `途中で止まりました。作り直したブックマーク ${e.made} 件は残っています` : '戻せませんでした'); return; }
-        layer.remove();
+        layer.close();
         toast(`戻しました${r.made ? `（ブックマークを ${r.made} 件作り直しました）` : ''}${r.lost ? `。フォルダ ${r.lost} 件は見つからず外しました` : ''}${r.unsafe ? `。http(s) 以外の URL や画像でない壁紙 ${r.unsafe} 件は読み込みませんでした` : ''}`);
     });
     backRow.append(button('btn', '書き出す', exportBackup), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
@@ -229,7 +229,7 @@ export async function openSettings() {
 
     const act = el('div', 'actions');
     const layer = overlay(box);
-    act.append(button('btn primary', '閉じる', () => layer.remove()));
+    act.append(button('btn primary', '閉じる', () => layer.close()));
     box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
     multi.input.focus();
 }

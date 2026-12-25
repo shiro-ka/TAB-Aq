@@ -140,9 +140,16 @@ export async function askLink(it) {
     return { title: got.title || hostOf(got.url), url: got.url };
 }
 
-export async function addLinkWidget(at) {
-    const data = await askLink({});
-    if (data) placeWidget('link', data, at);
+const ASK = { link: askLink };
+
+export function widgetAsks(kind) {
+    return !!ASK[kind];
+}
+
+export async function addWidget(kind, at) {
+    const data = ASK[kind] ? await ASK[kind]({}) : null;
+    if (ASK[kind] && !data) return;
+    placeWidget(kind, data, at);
 }
 
 export function openUrl(url, how) {
