@@ -82,6 +82,11 @@ export function fits(settings, items, it, c, r, ignore) {
     const { w, h } = size(it);
     const b = bounds(settings);
     if (c < b.c0 || r < b.r0 || c + w > b.c1 || r + h > b.r1) return false;
+    return isFree(items, it, c, r, ignore);
+}
+
+function isFree(items, it, c, r, ignore) {
+    const { w, h } = size(it);
     return !items.some(o => o !== it && o !== ignore && o.k !== it.k && c < o.c + size(o).w && o.c < c + w && r < o.r + size(o).h && o.r < r + h);
 }
 
@@ -156,7 +161,7 @@ export function cleanLayout(raw, settings) {
             if (!it || seenK.has(it.k) || (it.ref && refs.has(it.ref))) continue;
             seenK.add(it.k);
             if (it.ref) refs.add(it.ref);
-            if ('c' in it && fits(settings, items, it, it.c, it.r)) items.push(it);
+            if ('c' in it && isFree(items, it, it.c, it.r)) items.push(it);
             else later.push(it);
         }
         for (const it of later) {

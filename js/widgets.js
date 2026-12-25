@@ -38,9 +38,21 @@ const NODES = {
         text.append(el('div', 'clip', it.data?.title || hostOf(it.data?.url)), el('div', 'clip', hostOf(it.data?.url)));
         w.append(icon, text);
         w.title = it.data?.url || '';
+        w.tabIndex = 0;
+        w.setAttribute('role', 'link');
+        w.addEventListener('keydown', e => { if (e.key === 'Enter') w.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: e.ctrlKey, metaKey: e.metaKey })); });
         return w;
     }
 };
+
+export function freshen(node, it) {
+    const ta = node.querySelector('.memo textarea');
+    const text = it.data?.text || '';
+    if (!ta || ta.value === text) return;
+    const { selectionStart, selectionEnd } = ta;
+    ta.value = text;
+    ta.setSelectionRange(selectionStart, selectionEnd);
+}
 
 export function widgetNode(it) {
     return NODES[it.widget]?.(it) || el('div', 'widget');

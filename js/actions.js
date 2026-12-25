@@ -97,7 +97,8 @@ function saveFolder() {
 }
 
 export async function newBookmark(url, at) {
-    const saveTo = await saveFolder();
+    let saveTo;
+    try { saveTo = await saveFolder(); } catch { toast('ブックマークの保存先を用意できませんでした'); return; }
     const got = await formBox({
         title: '新しいブックマーク',
         ok: '作って置く',

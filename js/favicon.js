@@ -10,6 +10,7 @@ const SEEN_BYTES = 24000;
 let cache = {};
 let seen = {};
 let saveTimer = null;
+let learning = Promise.resolve();
 
 export async function loadFaviconCache() {
     try {
@@ -123,6 +124,11 @@ export async function learnIcon(pageUrl, iconUrl) {
         src = icon.href.length <= 2000 ? icon.href : null;
     }
     if (!src) return;
+    learning = learning.then(() => keepIcon(host, src), () => keepIcon(host, src));
+    return learning;
+}
+
+async function keepIcon(host, src) {
     const all = (await browser.storage.local.get(SEEN_KEY))[SEEN_KEY] || {};
     if (all[host]?.src === src && Date.now() - all[host].ts < MAX_AGE) return;
     all[host] = { src, ts: Date.now() };

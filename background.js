@@ -1,6 +1,6 @@
 import { change, current, listen, setWallpaperData } from './js/writer.js';
 import { newKey } from './js/state.js';
-import { loadMarks, mark, findByUrl, useSaveFolder, createMark, descendants } from './js/marks.js';
+import { loadMarks, mark, findByUrl, useSaveFolder, createMark, descendants, onMarksChange } from './js/marks.js';
 import { learnIcon } from './js/favicon.js';
 
 const MENU_MARK = 'tabaq-mark';
@@ -36,8 +36,10 @@ async function ensureMarkForPage(url, title) {
     return createMark(folder, title || url, url);
 }
 
+const FAILED = { failed: true };
+
 async function showBadge(r, tabId) {
-    const text = r.full ? '!' : '✓';
+    const text = r.full || r.failed ? '!' : '✓';
     const opt = tabId ? { text, tabId } : { text };
     await browser.action.setBadgeText(opt);
     setTimeout(() => browser.action.setBadgeText(tabId ? { text: '', tabId } : { text: '' }), 2000);
@@ -46,12 +48,12 @@ async function showBadge(r, tabId) {
 browser.menus.onClicked.addListener(async (info, tab) => {
     const tabId = tab && tab.id >= 0 ? tab.id : undefined;
     if (info.menuItemId === MENU_MARK && info.bookmarkId) {
-        showBadge(await placeRef(info.bookmarkId, 0), tabId);
+        showBadge(await placeRef(info.bookmarkId, 0).catch(() => FAILED), tabId);
     } else if (info.menuItemId === MENU_PAGE) {
         const url = info.linkUrl || info.pageUrl;
         if (!/^https?:/.test(url)) return;
         const title = info.linkUrl ? (info.linkText || url) : (tab && tab.title);
-        showBadge(await placeRef(await ensureMarkForPage(url, title), 0), tabId);
+        showBadge(await ensureMarkForPage(url, title).then(ref => placeRef(ref, 0)).catch(() => FAILED), tabId);
     }
 });
 
@@ -62,7 +64,7 @@ browser.bookmarks.onCreated.addListener(async (id, node) => {
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || tab.url !== node.url) return;
     await new Promise(r => setTimeout(r, 1500));
-    const r = await placeRef(id, 0);
+    const r = await placeRef(id, 0).catch(() => FAILED);
     if (!r.have) showBadge(r, tab.id);
 });
 
@@ -74,9 +76,30 @@ function subtree(node, out) {
     return out;
 }
 
+const KNOWN = 'tabaq-known-marks';
+
+async function knownMarks() {
+    try { return new Set((await browser.storage.session.get(KNOWN))[KNOWN] || []); } catch { return new Set(); }
+}
+
+let noting = Promise.resolve();
+function noteKnown() {
+    noting = noting.then(async () => {
+        await marksReady;
+        const { layout } = await current();
+        const before = await knownMarks();
+        const refs = new Set(layout.desktops.flatMap(d => d.items.map(it => it.ref)).filter(Boolean));
+        await browser.storage.session.set({ [KNOWN]: [...refs].filter(ref => before.has(ref) || mark(ref)) });
+    }).catch(() => {});
+}
+noteKnown();
+onMarksChange(noteKnown);
+browser.storage.onChanged.addListener((changes, area) => { if (area === 'local' && 'tabaq-layout' in changes) noteKnown(); });
+
 browser.bookmarks.onRemoved.addListener(async (id, info) => {
     await marksReady;
     const gone = subtree(info.node || { id }, descendants(id));
+    for (const ref of await knownMarks()) gone.add(ref);
     await new Promise(r => setTimeout(r, 3000));
     for (const ref of [...gone]) {
         try { await browser.bookmarks.get(ref); gone.delete(ref); } catch {}

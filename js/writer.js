@@ -73,7 +73,12 @@ async function keepPre(got) {
 
 async function commit(extra = {}) {
     rev++;
-    await browser.storage.local.set({ [KEYS.layout]: state.layout, [KEYS.settings]: state.settings, [KEYS.rev]: rev, ...extra });
+    try {
+        await browser.storage.local.set({ [KEYS.layout]: state.layout, [KEYS.settings]: state.settings, [KEYS.rev]: rev, ...extra });
+    } catch (e) {
+        state = null;
+        throw e;
+    }
 }
 
 async function setSyncState(next) {

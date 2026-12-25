@@ -1,17 +1,17 @@
-import { store, view, loadStore, change, desktops, showDesktop, newKey, onOutsideChange, onSyncState } from './js/store.js';
+import { store, view, loadStore, change, desktops, showDesktop, newKey, onOutsideChange, onSyncState, onDraftFail } from './js/store.js';
 import { size } from './js/state.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
 import { el, button, toast } from './js/ui.js';
 import { markButton } from './js/mark-button.js';
-import { widgetNode, WIDGETS } from './js/widgets.js';
+import { widgetNode, freshen, WIDGETS } from './js/widgets.js';
 import { openDrawer, renderDrawer } from './js/drawer.js';
 import { openSettings, syncLine } from './js/settings.js';
 import { applyLook } from './js/look.js';
 import { place, quickAdd, openUrl, openHow, failed } from './js/actions.js';
 import { pagesEl, track, frames, axes, cellPx, frameOf, currentPane, currentGrid, cellAt, itemOf } from './js/grid.js';
 import { itemMenu, addMenu } from './js/menus.js';
-import { initDrag, dragging } from './js/drag.js';
+import { initDrag, dragging, openItem } from './js/drag.js';
 
 const dotsEl = document.querySelector('.dots');
 
@@ -24,6 +24,7 @@ function itemNode(it, f, cell, keep) {
     node.style.width = s.w * cell + 'px';
     node.style.height = s.h * cell + 'px';
     if (!keep) node.append(it.widget ? widgetNode(it) : markButton(it.ref));
+    else freshen(node, it);
     return node;
 }
 
@@ -94,6 +95,12 @@ track.addEventListener('auxclick', e => {
     if (url) { e.preventDefault(); openUrl(url, openHow(e)); }
 });
 
+track.addEventListener('click', e => {
+    if (e.detail || e.target.closest('textarea')) return;
+    const it = e.target.closest('.item') && itemOf(e.target.closest('.item'));
+    if (it) openItem(it, openHow(e));
+});
+
 track.addEventListener('contextmenu', e => {
     if (e.target.closest('textarea')) return;
     e.preventDefault();
@@ -157,6 +164,7 @@ addEventListener('resize', () => {
 });
 onMarksChange(render);
 onOutsideChange(render);
+onDraftFail(() => toast('メモを保存できませんでした。このタブを開いたままにすると、もう一度保存します'));
 
 const syncBtn = document.querySelector('.bar-sync');
 let slowTimer = null;

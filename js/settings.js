@@ -3,7 +3,7 @@ import { applyLook } from './look.js';
 import { folderOptions } from './actions.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, change, ask, setWallpaper, showDesktop, onSyncState, onOutsideChange, newKey } from './store.js';
-import { WALLS, CELLS, CELL_LABELS, GROWTH, THEMES, THEME_LABELS, ACCENTS } from './state.js';
+import { WALLS, CELLS, CELL_LABELS, GROWTH, THEMES, THEME_LABELS, ACCENTS, cleanWallpaper } from './state.js';
 import { hasThemeApi } from './firefox-theme.js';
 import { findSaveFolder } from './marks.js';
 import { forgetIcons } from './favicon.js';
@@ -142,7 +142,23 @@ export async function openSettings() {
     };
     showPre();
     showBefore();
-    const offBefore = onOutsideChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); });
+    const showValues = () => {
+        const now = store.settings;
+        multi.input.checked = now.multi;
+        star.input.checked = now.autoStar;
+        learn.input.checked = now.learnIcons;
+        if (!syncBox.disabled) syncBox.checked = now.sync;
+        showSync();
+        saveField.select.value = findSaveFolder(now.saveTo) || '';
+        gridField.select.value = now.grid;
+        cellField.select.value = now.cell;
+        cellField.hidden = now.grid === 'fixed';
+        themeField.select.value = now.theme;
+        accentField.select.value = now.accent;
+        if (document.activeElement !== fontInput) fontInput.value = now.font;
+        showPicked();
+    };
+    const offBefore = onOutsideChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); showValues(); });
 
     const current = findSaveFolder(s.saveTo);
     const saveOptions = [...(current ? [] : [{ value: '', label: 'その他のブックマーク › TABaq（最初に保存するときに作ります）' }]), ...folderOptions()];
@@ -172,15 +188,18 @@ export async function openSettings() {
     }
     const file = el('input');
     file.type = 'file';
-    file.accept = 'image/*';
+    file.accept = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp';
     file.hidden = true;
     const pick = button('swatch swatch-pick', '画像を選ぶ', () => file.click());
     pick.dataset.key = 'image';
     file.addEventListener('change', async () => {
         const f = file.files[0];
+        file.value = '';
         if (!f) return;
         try {
-            await setWallpaper(await readImage(f));
+            const image = cleanWallpaper(await readImage(f));
+            if (!image) { toast('この形式の画像は壁紙に使えません'); return; }
+            await setWallpaper(image);
             await change({ t: 'set', values: { wall: 'image' } }).done;
             showPicked();
         } catch {
@@ -228,7 +247,7 @@ export async function openSettings() {
         layer.close();
         toast(`戻しました${r.made ? `（ブックマークを ${r.made} 件作り直しました）` : ''}${r.lost ? `。フォルダ ${r.lost} 件は見つからず外しました` : ''}${r.unsafe ? `。http(s) 以外の URL や画像でない壁紙 ${r.unsafe} 件は読み込みませんでした` : ''}`);
     });
-    backRow.append(button('btn', '書き出す', exportBackup), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
+    backRow.append(button('btn', '書き出す', () => exportBackup()), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
     backField.append(backRow);
 
     const act = el('div', 'actions');

@@ -28,14 +28,18 @@ const pending = [];
 const drafts = new Map();
 let draftTimer = null;
 let draftFirst = 0;
+let draftFails = 0;
 const DRAFT_WAIT = 400;
 const DRAFT_MAX = 1500;
+const DRAFT_RETRY = 5000;
 
 const listeners = new Set();
 export function onOutsideChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const syncListeners = new Set();
 export function onSyncState(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); }
 function notify() { for (const fn of listeners) fn(); }
+const draftFailListeners = new Set();
+export function onDraftFail(fn) { draftFailListeners.add(fn); }
 
 function rebuild() {
     const view = { layout: structuredClone(base.layout), settings: { ...base.settings } };
@@ -100,7 +104,7 @@ export function draft(k, data) {
     drafts.set(k, data);
     if (!draftFirst) draftFirst = Date.now();
     clearTimeout(draftTimer);
-    const wait = Math.max(0, Math.min(DRAFT_WAIT, draftFirst + DRAFT_MAX - Date.now()));
+    const wait = draftFails ? DRAFT_RETRY : Math.max(0, Math.min(DRAFT_WAIT, draftFirst + DRAFT_MAX - Date.now()));
     draftTimer = setTimeout(flushDrafts, wait);
     rebuild();
 }
@@ -110,7 +114,10 @@ export function flushDrafts() {
     draftFirst = 0;
     const all = [...drafts];
     drafts.clear();
-    for (const [k, data] of all) change({ t: 'data', k, data });
+    for (const [k, data] of all) change({ t: 'data', k, data }).done.then(() => { draftFails = 0; }, () => {
+        if (!drafts.has(k)) draft(k, data);
+        if (!draftFails++) for (const fn of draftFailListeners) fn();
+    });
 }
 
 export function showDesktop(i) {

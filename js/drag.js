@@ -160,6 +160,17 @@ function follow(px, py) {
     drag.slot.classList.toggle('error', !ok);
 }
 
+export function openItem(it, how) {
+    const url = it.widget && WIDGETS[it.widget]?.url?.(it.data);
+    if (url) openUrl(url, how);
+    else if (it.ref) {
+        const m = mark(it.ref);
+        if (!m) toast('このブックマークはこの Firefox に見つかりません。メニューから外せます');
+        else if (m.folder) openFolder(it.ref);
+        else openUrl(m.url, how);
+    }
+}
+
 addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
@@ -167,15 +178,7 @@ addEventListener('pointerup', e => {
     clearTimeout(d.edgeTimer);
     clearInterval(d.scroller);
     if (!d.moved) {
-        const it = d.it;
-        const url = it.widget && WIDGETS[it.widget]?.url?.(it.data);
-        if (url) openUrl(url, d.ctrl ? 'tab' : null);
-        else if (it.ref) {
-            const m = mark(it.ref);
-            if (!m) toast('このブックマークはこの Firefox に見つかりません。メニューから外せます');
-            else if (m.folder) openFolder(it.ref);
-            else openUrl(m.url, d.ctrl ? 'tab' : null);
-        }
+        openItem(d.it, d.ctrl ? 'tab' : null);
         return;
     }
     d.ghost.remove();

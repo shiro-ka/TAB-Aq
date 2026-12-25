@@ -51,7 +51,9 @@ function applyWall() {
     const wall = WALLS.find(w => w.key === store.settings.wall);
     const image = store.settings.wall === 'image' && store.wallpaper;
     root.style.setProperty('--wall', image ? `url("${store.wallpaper}")` : (wall || WALLS[0]).color);
-    const light = wall?.key === 'theme' ? isLight(getComputedStyle(root).getPropertyValue('--tabaq-color-bg').trim()) : !!wall?.light;
-    document.body.classList.toggle('light', !image && light);
+    const themeLight = isLight(getComputedStyle(root).getPropertyValue('--tabaq-color-bg').trim());
+    const light = !image && (wall?.light || (!wall || wall.key === 'theme') && themeLight);
+    document.body.classList.toggle('light', !!light);
+    document.body.classList.toggle('dark-wall', !light && themeLight);
     document.body.classList.toggle('image', !!image);
 }
