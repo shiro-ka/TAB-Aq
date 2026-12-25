@@ -2,6 +2,7 @@
 :root {
   --on-wall: 255, 255, 255;
   color-scheme: dark;
+  accent-color: var(--tabaq-color-accent);
 }
 .light { --on-wall: 29, 36, 51; }
 
