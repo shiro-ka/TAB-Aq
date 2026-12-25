@@ -14,7 +14,6 @@ ADDON_ID = 'tabaq@lab49'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 API = 'https://api.github.com/repos/' + REPO
 DOWNLOAD = 'https://github.com/' + REPO + '/releases/download/' + TAG + '/'
-FILES = ['manifest.json', 'background.js', 'newtab.html', 'newtab.css', 'newtab.js', 'js', 'icons']
 
 
 def api(method, url, data=None, content_type='application/json'):
@@ -33,29 +32,18 @@ def stamp(base):
     return '%s.%s.%d' % (base, now.strftime('%Y%m%d'), int(now.strftime('%H%M')))
 
 
-def paths():
-    for name in FILES:
-        full = os.path.join(ROOT, name)
-        if os.path.isfile(full):
-            yield name
-            continue
-        for d, _, fs in os.walk(full):
-            for f in sorted(fs):
-                if f != '.DS_Store':
-                    yield os.path.relpath(os.path.join(d, f), ROOT)
-
-
 def build(version):
+    subprocess.run([os.path.join(ROOT, 'build-xpi.sh')], check=True, stdout=subprocess.DEVNULL)
+    src = os.path.join(ROOT, 'TABaq.xpi')
     out = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'TABaq-%s.xpi' % version)
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-        for rel in paths():
-            with open(os.path.join(ROOT, rel), 'rb') as f:
-                data = f.read()
-            if rel == 'manifest.json':
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == 'manifest.json':
                 manifest = json.loads(data)
                 manifest['version'] = version
                 data = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode()
-            z.writestr(rel, data)
+            zout.writestr(item, data)
     return out
 
 
