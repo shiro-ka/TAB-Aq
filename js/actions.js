@@ -11,7 +11,7 @@ export function flash(k) {
     });
 }
 
-function failed() { toast('保存できませんでした。もう一度試してください'); }
+export function failed() { toast('保存できませんでした。もう一度試してください'); }
 
 export function place(ref, at, saved) {
     const m = mark(ref);
