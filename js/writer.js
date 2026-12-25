@@ -1,4 +1,4 @@
-import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, withLocal } from './state.js';
+import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, withLocal, mergeStates } from './state.js';
 
 export const KEYS = {
     layout: 'tabaq-layout',
@@ -11,6 +11,7 @@ export const KEYS = {
     pre: 'tabaq-pre-v2'
 };
 
+const BASE = 'tabaq-sync-base';
 const V2 = 'tabaq-v2-';
 const META = V2 + 'meta';
 const V2_SETTINGS = V2 + 'settings';
@@ -212,6 +213,35 @@ async function readRemote() {
     return { none: true, got };
 }
 
+const plainState = s => ({ layout: s.layout, settings: sharedSettings(s.settings) });
+const sameState = (a, b) => sameLayout(a.layout, b.layout) && JSON.stringify(sharedSettings(a.settings)) === JSON.stringify(sharedSettings(b.settings));
+
+async function lastSynced() {
+    return (await browser.storage.local.get(BASE))[BASE] || null;
+}
+
+async function markSynced(next) {
+    const was = next && await lastSynced();
+    if (was && sameState(was, next)) return;
+    if (!next) await browser.storage.local.remove(BASE);
+    else await browser.storage.local.set({ [BASE]: { ...plainState(next), earlier: was ? { layout: was.layout, settings: was.settings } : null } });
+}
+
+async function mixIn(remote) {
+    const base = await lastSynced();
+    if (!base) return false;
+    const theirs = remoteState(remote);
+    if (sameState(theirs, base)) return false;
+    const from = sameState(state, base) ? base.earlier : base;
+    if (!from) return false;
+    const next = mergeStates(from, plainState(state), plainState(theirs));
+    const settings = withLocal(next.settings, state.settings);
+    state = { layout: cleanLayout(next.layout, settings), settings };
+    await commit();
+    await markSynced(theirs);
+    return true;
+}
+
 function remoteState(remote) {
     const settings = withLocal(remote.settings, state.settings);
     return { layout: cleanLayout(remote.layout, settings), settings };
@@ -231,10 +261,13 @@ async function pull() {
     }
     brokenTries = 0;
     if (!remote.fromLegacy && remote.meta.by === me && remote.meta.at === syncState.at) return;
-    if (syncState.dirty) { scheduleSync(); return; }
+    if (syncState.dirty) { await mixIn(remote); scheduleSync(); return; }
+    if (remote.meta && remote.meta.at <= syncState.at && await mixIn(remote)) { await setSyncState({ dirty: true }); scheduleSync(); return; }
     const next = remoteState(remote);
     const changed = !sameLayout(next.layout, state.layout) || JSON.stringify(sharedSettings(next.settings)) !== JSON.stringify(sharedSettings(state.settings));
     if (changed) { state = next; await commit(); }
+    await markSynced(next);
+    if (remote.meta) await setSyncState({ at: remote.meta.at });
     if (remote.fromLegacy) { await setSyncState({ dirty: true }); scheduleSync(); }
 }
 
@@ -248,6 +281,8 @@ async function push() {
     if (!state.settings.sync || !syncState.dirty) return;
     let got;
     try { got = await browser.storage.sync.get(null); } catch (e) { await setSyncState({ error: '同期を読めませんでした: ' + e.message }); return; }
+    const v2 = readV2(got);
+    if (v2 && !v2.broken && !(v2.meta.by === me && v2.meta.at === syncState.at)) await mixIn(v2);
     const ltext = legacyText(state.layout, state.settings);
     const lkeys = legacyKeys(ltext);
     let o = { ...v2Keys(state.layout, state.settings, hash(ltext)), ...lkeys };
@@ -264,6 +299,7 @@ async function push() {
             return;
         }
     }
+    await markSynced(state);
     await setSyncState({ dirty: false, error: null, at: o[META].at });
 }
 
@@ -277,6 +313,7 @@ async function writeKeys(o, stale) {
 async function syncOn(use) {
     let remote;
     try { remote = await readRemote(); } catch (e) { return { error: '同期の中身を読めませんでした: ' + e.message }; }
+    if (use !== 'ask') await markSynced(null);
     const turnOn = async (extra = {}) => {
         state.settings = { ...state.settings, sync: true };
         await commit(extra);
@@ -301,6 +338,7 @@ async function syncOn(use) {
     const extra = same ? {} : snapshot('同期の並びに揃える前', state.layout, state.settings);
     state = { layout: next.layout, settings: { ...next.settings, sync: true } };
     await commit(extra);
+    await markSynced(next);
     await setSyncState({ dirty: !!remote.fromLegacy, error: null, at: remote.meta?.at || 0 });
     if (remote.fromLegacy) scheduleSync(0);
     return { on: true, took: !same };

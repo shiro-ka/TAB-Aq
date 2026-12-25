@@ -155,7 +155,7 @@ export async function openSettings() {
         cellField.hidden = now.grid === 'fixed';
         themeField.select.value = now.theme;
         accentField.select.value = now.accent;
-        if (document.activeElement !== fontInput) fontInput.value = now.font;
+        if (!fontTimer && document.activeElement !== fontInput) fontInput.value = now.font;
         showPicked();
     };
     const offBefore = onOutsideChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); showValues(); });
@@ -220,10 +220,10 @@ export async function openSettings() {
         const v = fontInput.value.trim();
         fontNote.textContent = !v ? '' : fontAvailable(v) ? `「${v}」で表示しています` : `「${v}」は見つかりません。ブラウザの既定のフォントで表示しています`;
     };
-    let fontTimer;
+    let fontTimer = 0;
     fontInput.addEventListener('input', () => {
         clearTimeout(fontTimer);
-        fontTimer = setTimeout(() => { set({ font: fontInput.value.trim() }); applyLook(); checkFont(); }, 300);
+        fontTimer = setTimeout(() => { fontTimer = 0; set({ font: fontInput.value.trim() }); applyLook(); checkFont(); }, 300);
     });
     fontField.append(fontInput, fontNote);
     checkFont();
