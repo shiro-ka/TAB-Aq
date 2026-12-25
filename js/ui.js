@@ -30,7 +30,7 @@ export function menu(x, y, entries) {
     m.setAttribute('role', 'menu');
     for (const e of entries) {
         if (e === '-') { m.append(el('hr')); continue; }
-        if (e.head) { m.append(el('div', 'menu-head', e.head)); continue; }
+        if (e.head) { m.append(el('div', 'menu-head clip', e.head)); continue; }
         const b = button('menu-item' + (e.danger ? ' danger' : ''), e.label, () => { closeMenu(); e.run(); });
         b.setAttribute('role', 'menuitem');
         m.append(b);

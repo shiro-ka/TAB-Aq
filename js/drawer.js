@@ -32,11 +32,11 @@ export function renderDrawer() {
         row.draggable = true;
         row.tabIndex = 0;
         row.setAttribute('role', 'button');
-        const icon = el('span', 'row-icon');
+        const icon = el('span', 'thumb');
         if (m.folder) icon.textContent = '▤';
         else fillFavicon(icon, m.url, m.title);
-        const text = el('div', 'row-text');
-        text.append(el('div', 'row-title', m.title || '（名前なし）'), el('div', 'row-path', where || 'いちばん上'));
+        const text = el('div', 'text-2');
+        text.append(el('div', 'clip', m.title || '（名前なし）'), el('div', 'clip', where || 'いちばん上'));
         row.append(icon, text);
         if (on.has(m.id)) row.append(el('span', 'row-on', '置いてある'));
         row.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-tabaq-ref', m.id); e.dataTransfer.effectAllowed = 'copy'; });

@@ -36,10 +36,10 @@ export function widgetNode(it) {
     }
     if (it.widget === 'link') {
         const w = el('div', 'widget link');
-        const icon = el('span', 'link-icon');
+        const icon = el('span', 'thumb');
         fillFavicon(icon, it.data?.url, it.data?.title);
-        const text = el('div', 'link-text');
-        text.append(el('div', 'link-title', it.data?.title || host(it.data?.url)), el('div', 'link-host', host(it.data?.url)));
+        const text = el('div', 'text-2');
+        text.append(el('div', 'clip', it.data?.title || host(it.data?.url)), el('div', 'clip', host(it.data?.url)));
         w.append(icon, text);
         w.title = it.data?.url || '';
         return w;

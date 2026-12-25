@@ -9,7 +9,7 @@ onMarksChange(() => redraw?.());
 
 export function openFolder(id) {
     const stack = [id];
-    const panel = el('div', 'panel');
+    const panel = el('div', 'dialog wide');
     panel.setAttribute('role', 'dialog');
     const o = overlay(panel);
     const observer = new MutationObserver(() => { if (!o.isConnected) { redraw = null; observer.disconnect(); } });
@@ -20,17 +20,17 @@ export function openFolder(id) {
         if (!stack.length) { o.remove(); return; }
         const cur = stack[stack.length - 1];
         panel.replaceChildren();
-        const head = el('div', 'panel-head');
+        const head = el('div', 'dialog-head');
         if (stack.length > 1) {
             const back = button('round', '‹', () => { stack.pop(); draw(); });
             back.setAttribute('aria-label', '戻る');
             head.append(back);
         }
-        head.append(el('h2', null, mark(cur).title), el('small', null, pathOf(cur)));
+        head.append(el('h2', null, mark(cur).title), el('small', 'clip', pathOf(cur)));
         panel.append(head);
         const kids = childrenOf(cur);
-        if (!kids.length) { panel.append(el('div', 'panel-empty', 'このフォルダは空です')); return; }
-        const grid = el('div', 'panel-grid');
+        if (!kids.length) { panel.append(el('div', 'folder-empty', 'このフォルダは空です')); return; }
+        const grid = el('div', 'folder-grid');
         for (const k of kids) {
             const ic = iconNode(k.id);
             ic.addEventListener('click', e => {
