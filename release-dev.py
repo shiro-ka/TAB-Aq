@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-REPO = 'shiro-ka/TABaq'
+REPO = 'shiro-ka/TAB-Aq'
 TAG = 'dev'
 ADDON_ID = 'tabaq@lab49'
 ROOT = os.path.dirname(os.path.abspath(__file__))
