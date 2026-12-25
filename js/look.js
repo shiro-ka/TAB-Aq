@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { WALLS } from './state.js';
-import { hasThemeApi, readLook, paint, remember, isLight } from './firefox-theme.js';
+import { hasThemeApi, readLook, paint, remember, isLight, lightQuery } from './firefox-theme.js';
 
 let asked = 0;
 let shown = '';
@@ -21,10 +21,13 @@ export function applyTheme(s, done = () => {}) {
     }
     if (!watching) {
         watching = true;
-        browser.theme.onUpdated?.addListener(() => {
+        const again = () => {
+            if (store.settings.theme !== 'firefox') return;
             shown = '';
             applyTheme(store.settings, done);
-        });
+        };
+        browser.theme.onUpdated?.addListener(again);
+        lightQuery().addEventListener('change', again);
     }
     readLook(s.accent).then(next => {
         if (turn !== asked) return;

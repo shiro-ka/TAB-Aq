@@ -3,6 +3,8 @@ const PANEL = ['ntp_card_background', 'popup', 'toolbar', 'frame'];
 const ITEM = ['toolbar_field', 'button_background_active'];
 const TEXT = ['ntp_text', 'popup_text', 'toolbar_text', 'tab_background_text', 'toolbar_field_text'];
 const ACCENT = ['tab_line', 'icons_attention', 'toolbar_field_border_focus', 'popup_highlight', 'tab_loading'];
+const LIGHT = { ntp_background: '#f0f0f4', ntp_card_background: '#ffffff', toolbar_field: '#e0e0e6', ntp_text: '#15141a' };
+const LIGHT_ERROR = '#c50042';
 const NAMES = ['bg', 'panel', 'item', 'tint', 'text', 'text-control', 'text-note', 'text-disabled', 'accent', 'accent-tint', 'error', 'error-tint', 'line-weak', 'line-strong', 'hover', 'field', 'backdrop'];
 const LOOK_KEY = 'tabaq-firefox-look';
 const MODE_KEY = 'tabaq-theme-mode';
@@ -103,6 +105,14 @@ export function paint(root, look) {
     root.style.colorScheme = look ? (look.light ? 'light' : 'dark') : '';
 }
 
+export const lightQuery = () => matchMedia('(prefers-color-scheme: light)');
+
+function wantsLight(theme) {
+    const scheme = theme?.properties?.color_scheme;
+    if (scheme === 'light' || scheme === 'dark') return scheme === 'light';
+    return lightQuery().matches;
+}
+
 export async function readLook(accent) {
     let theme = null;
     try { theme = await browser.theme.getCurrent(); } catch {}
@@ -111,7 +121,9 @@ export async function readLook(accent) {
     probe.dataset.tabaqTheme = `trench ${accent}`;
     document.body.append(probe);
     const style = getComputedStyle(probe);
-    const look = lookFrom(theme?.colors, style.getPropertyValue('--tabaq-color-accent').trim(), style.getPropertyValue('--tabaq-color-error').trim());
+    const accentColor = style.getPropertyValue('--tabaq-color-accent').trim();
+    const look = lookFrom(theme?.colors, accentColor, style.getPropertyValue('--tabaq-color-error').trim())
+        || (!theme?.colors && wantsLight(theme) ? lookFrom(LIGHT, accentColor, LIGHT_ERROR) : null);
     probe.remove();
     return look;
 }
