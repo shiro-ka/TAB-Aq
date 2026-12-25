@@ -11,9 +11,7 @@
         "activeTab",
         "bookmarks",
         "menus",
-        "storage"
-    ],
-    "optional_permissions": [
+        "storage",
         "tabs"
     ],
     "browser_specific_settings": {

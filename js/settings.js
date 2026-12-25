@@ -3,6 +3,7 @@ import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, change, ask, setWallpaper, setPage, onSyncState, onStoreChange, newKey } from './store.js';
 import { WALLS, CELLS } from './state.js';
 import { folders, folderLabel, findSaveFolder } from './marks.js';
+import { forgetIcons } from './favicon.js';
 
 const set = values => change({ t: 'set', values }).done.catch(() => toast('設定を保存できませんでした'));
 
@@ -86,15 +87,20 @@ export async function openSettings() {
     const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
     const starBox = el('input');
     starBox.type = 'checkbox';
-    starBox.checked = s.autoStar && await browser.permissions.contains({ permissions: ['tabs'] });
+    starBox.checked = s.autoStar;
     star.append(starBox);
-    starBox.addEventListener('change', async () => {
-        if (starBox.checked) {
-            const ok = await browser.permissions.request({ permissions: ['tabs'] });
-            if (!ok) { starBox.checked = false; return; }
-        }
-        set({ autoStar: starBox.checked });
-    });
+    starBox.addEventListener('change', () => set({ autoStar: starBox.checked }));
+
+    const learn = el('label', 'check', '開いたサイトのアイコンを覚える（TAB Aq に置いたサイトだけ）');
+    const learnBox = el('input');
+    learnBox.type = 'checkbox';
+    learnBox.checked = s.learnIcons;
+    learn.append(learnBox);
+    learnBox.addEventListener('change', () => set({ learnIcons: learnBox.checked }));
+    const forget = el('div', 'btn-row');
+    forget.append(button('btn', '覚えたアイコンを消す', async () => {
+        try { await forgetIcons(); toast('覚えたアイコンを消しました'); } catch { toast('消せませんでした'); }
+    }));
 
     const sync = el('label', 'check', 'Firefox アカウントで並びと設定を同期する');
     const syncBox = el('input');
@@ -286,6 +292,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, gridField, cellField, star, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
+    box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
     multiBox.focus();
 }

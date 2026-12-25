@@ -1,6 +1,7 @@
 import { change, current, listen, setWallpaperData } from './js/writer.js';
 import { newKey } from './js/state.js';
 import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark, descendants } from './js/marks.js';
+import { learnIcon } from './js/favicon.js';
 
 const MENU_MARK = 'tabaq-mark';
 const MENU_PAGE = 'tabaq-page';
@@ -58,7 +59,7 @@ browser.menus.onClicked.addListener(async (info, tab) => {
 browser.bookmarks.onCreated.addListener(async (id, node) => {
     if (!node.url) return;
     const { settings } = await current();
-    if (!settings.autoStar || !(await browser.permissions.contains({ permissions: ['tabs'] }))) return;
+    if (!settings.autoStar) return;
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || tab.url !== node.url) return;
     await new Promise(r => setTimeout(r, 1500));
@@ -90,3 +91,29 @@ browser.runtime.onMessage.addListener(msg => {
     if (msg.type === 'tabaq-wallpaper') return setWallpaperData(msg.dataUrl).then(() => true);
     if (msg.type === 'place-page') return ensureMarkForPage(msg.url, msg.title).then(ref => placeRef(ref, msg.desk));
 });
+
+let placedHosts = null;
+const dropHosts = () => { placedHosts = null; };
+browser.storage.onChanged.addListener(changes => { if (Object.keys(changes).some(k => !k.startsWith('tabaq-favicon'))) dropHosts(); });
+for (const ev of ['onCreated', 'onChanged', 'onMoved', 'onRemoved']) browser.bookmarks[ev].addListener(dropHosts);
+
+async function hostsOnDesk(layout) {
+    if (placedHosts) return placedHosts;
+    await loadMarks();
+    const out = new Set();
+    const add = url => { try { const u = new URL(url); if (/^https?:$/.test(u.protocol)) out.add(u.hostname); } catch {} };
+    for (const d of layout.desktops) for (const it of d.items) {
+        if (it.widget === 'link') add(it.data?.url);
+        else if (it.ref) for (const id of descendants(it.ref)) add(mark(id)?.url);
+    }
+    placedHosts = out;
+    return out;
+}
+
+browser.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+    if (!info.favIconUrl || tab.incognito || !/^https?:/.test(tab.url || '')) return;
+    const { settings, layout } = await current();
+    if (!settings.learnIcons) return;
+    if (!(await hostsOnDesk(layout)).has(new URL(tab.url).hostname)) return;
+    learnIcon(tab.url, info.favIconUrl).catch(() => {});
+}, { properties: ['favIconUrl'] });

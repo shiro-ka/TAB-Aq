@@ -1,4 +1,4 @@
-export const LOCAL_ONLY = ['sync', 'autoStar', 'cell', 'saveTo'];
+export const LOCAL_ONLY = ['sync', 'autoStar', 'learnIcons', 'cell', 'saveTo'];
 
 export const COLS = 10;
 export const ROWS = 6;
@@ -42,7 +42,7 @@ export function firstLayout() {
 }
 
 export function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, sync: false, grid: 'fixed', cell: 96 };
+    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
 }
 
 export function sharedSettings(settings) {
@@ -113,7 +113,7 @@ function cleanItem(raw) {
 export function cleanSettings(raw, base = firstSettings()) {
     const s = { ...base };
     const r = raw && typeof raw === 'object' ? raw : {};
-    for (const k of ['multi', 'autoStar', 'sync']) if (typeof r[k] === 'boolean') s[k] = r[k];
+    for (const k of ['multi', 'autoStar', 'learnIcons', 'sync']) if (typeof r[k] === 'boolean') s[k] = r[k];
     if (typeof r.saveTo === 'string' || r.saveTo === null) s.saveTo = r.saveTo;
     if (typeof r.font === 'string') s.font = r.font.slice(0, 200);
     if (r.wall === 'image' || WALLS.some(w => w.key === r.wall)) s.wall = r.wall;
