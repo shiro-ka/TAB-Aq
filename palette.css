@@ -24,7 +24,7 @@
   --tabaq-color-error-tint: oklch(36.00% 0.0700 15);
   --tabaq-color-warning-tint: oklch(36.00% 0.0500 90);
   --tabaq-color-success-tint: oklch(36.00% 0.0500 155);
-  --tabaq-color-accent: oklch(74.00% 0.1159 255);
+  --tabaq-color-accent: oklch(75.00% 0.1110 255);
   --tabaq-color-accent-tint: oklch(36.00% 0.0550 255);
 }
 
@@ -46,7 +46,7 @@
   --tabaq-color-error-tint: oklch(36.00% 0.0700 15);
   --tabaq-color-warning-tint: oklch(36.00% 0.0500 90);
   --tabaq-color-success-tint: oklch(36.00% 0.0500 155);
-  --tabaq-color-accent: oklch(74.00% 0.1159 255);
+  --tabaq-color-accent: oklch(75.00% 0.1110 255);
   --tabaq-color-accent-tint: oklch(36.00% 0.0876 255);
 }
 
@@ -68,7 +68,7 @@
   --tabaq-color-error-tint: oklch(34.50% 0.0700 15);
   --tabaq-color-warning-tint: oklch(34.50% 0.0500 90);
   --tabaq-color-success-tint: oklch(34.50% 0.0500 155);
-  --tabaq-color-accent: oklch(74.00% 0.1159 255);
+  --tabaq-color-accent: oklch(75.00% 0.1110 255);
   --tabaq-color-accent-tint: oklch(34.50% 0.0806 255);
 }
 
@@ -95,122 +95,122 @@
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="clown"] {
-  --tabaq-color-accent: oklch(74.00% 0.1549 55);
+  --tabaq-color-accent: oklch(75.00% 0.1476 55);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 55);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="turtle"] {
-  --tabaq-color-accent: oklch(74.00% 0.1526 122);
+  --tabaq-color-accent: oklch(75.00% 0.1547 122);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 122);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="konbu"] {
-  --tabaq-color-accent: oklch(74.00% 0.1094 188);
+  --tabaq-color-accent: oklch(75.00% 0.1109 188);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 188);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="jelly"] {
-  --tabaq-color-accent: oklch(74.00% 0.1096 212);
+  --tabaq-color-accent: oklch(75.00% 0.1111 212);
   --tabaq-color-accent-tint: oklch(36.00% 0.0513 212);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="uni"] {
-  --tabaq-color-accent: oklch(74.00% 0.1171 282);
+  --tabaq-color-accent: oklch(75.00% 0.1122 282);
   --tabaq-color-accent-tint: oklch(36.00% 0.0560 282);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="coral"] {
-  --tabaq-color-accent: oklch(74.00% 0.1495 308);
+  --tabaq-color-accent: oklch(75.00% 0.1431 308);
   --tabaq-color-accent-tint: oklch(36.00% 0.0555 308);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="la-mer"] {
-  --tabaq-color-accent: oklch(74.00% 0.2122 332);
+  --tabaq-color-accent: oklch(75.00% 0.2017 332);
   --tabaq-color-accent-tint: oklch(36.00% 0.0540 332);
 }
 
 [data-tabaq-theme~="hadal"][data-tabaq-theme~="seal"] {
-  --tabaq-color-accent: oklch(74.00% 0.1535 355);
+  --tabaq-color-accent: oklch(75.00% 0.1459 355);
   --tabaq-color-accent-tint: oklch(36.00% 0.0518 355);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="clown"] {
-  --tabaq-color-accent: oklch(74.00% 0.1549 55);
+  --tabaq-color-accent: oklch(75.00% 0.1476 55);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 55);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="turtle"] {
-  --tabaq-color-accent: oklch(74.00% 0.1526 122);
+  --tabaq-color-accent: oklch(75.00% 0.1547 122);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 122);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="konbu"] {
-  --tabaq-color-accent: oklch(74.00% 0.1094 188);
+  --tabaq-color-accent: oklch(75.00% 0.1109 188);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 188);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="jelly"] {
-  --tabaq-color-accent: oklch(74.00% 0.1096 212);
+  --tabaq-color-accent: oklch(75.00% 0.1111 212);
   --tabaq-color-accent-tint: oklch(36.00% 0.0579 212);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="uni"] {
-  --tabaq-color-accent: oklch(74.00% 0.1171 282);
+  --tabaq-color-accent: oklch(75.00% 0.1122 282);
   --tabaq-color-accent-tint: oklch(36.00% 0.0884 282);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="coral"] {
-  --tabaq-color-accent: oklch(74.00% 0.1495 308);
+  --tabaq-color-accent: oklch(75.00% 0.1431 308);
   --tabaq-color-accent-tint: oklch(36.00% 0.0750 308);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="la-mer"] {
-  --tabaq-color-accent: oklch(74.00% 0.2122 332);
+  --tabaq-color-accent: oklch(75.00% 0.2017 332);
   --tabaq-color-accent-tint: oklch(36.00% 0.0542 332);
 }
 
 [data-tabaq-theme~="trench"][data-tabaq-theme~="seal"] {
-  --tabaq-color-accent: oklch(74.00% 0.1535 355);
+  --tabaq-color-accent: oklch(75.00% 0.1459 355);
   --tabaq-color-accent-tint: oklch(36.00% 0.0500 355);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="clown"] {
-  --tabaq-color-accent: oklch(74.00% 0.1549 55);
+  --tabaq-color-accent: oklch(75.00% 0.1476 55);
   --tabaq-color-accent-tint: oklch(34.50% 0.0500 55);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="turtle"] {
-  --tabaq-color-accent: oklch(74.00% 0.1526 122);
+  --tabaq-color-accent: oklch(75.00% 0.1547 122);
   --tabaq-color-accent-tint: oklch(34.50% 0.0500 122);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="konbu"] {
-  --tabaq-color-accent: oklch(74.00% 0.1094 188);
+  --tabaq-color-accent: oklch(75.00% 0.1109 188);
   --tabaq-color-accent-tint: oklch(34.50% 0.0500 188);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="jelly"] {
-  --tabaq-color-accent: oklch(74.00% 0.1096 212);
+  --tabaq-color-accent: oklch(75.00% 0.1111 212);
   --tabaq-color-accent-tint: oklch(34.50% 0.0500 212);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="uni"] {
-  --tabaq-color-accent: oklch(74.00% 0.1171 282);
+  --tabaq-color-accent: oklch(75.00% 0.1122 282);
   --tabaq-color-accent-tint: oklch(34.50% 0.0870 282);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="coral"] {
-  --tabaq-color-accent: oklch(74.00% 0.1495 308);
+  --tabaq-color-accent: oklch(75.00% 0.1431 308);
   --tabaq-color-accent-tint: oklch(34.50% 0.0801 308);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="la-mer"] {
-  --tabaq-color-accent: oklch(74.00% 0.2122 332);
+  --tabaq-color-accent: oklch(75.00% 0.2017 332);
   --tabaq-color-accent-tint: oklch(34.50% 0.0642 332);
 }
 
 [data-tabaq-theme~="fjord"][data-tabaq-theme~="seal"] {
-  --tabaq-color-accent: oklch(74.00% 0.1535 355);
+  --tabaq-color-accent: oklch(75.00% 0.1459 355);
   --tabaq-color-accent-tint: oklch(34.50% 0.0500 355);
 }
 
@@ -278,7 +278,7 @@
   --tabaq-color-error-tint: oklch(36.00% 0.0700 15);
   --tabaq-color-warning-tint: oklch(36.00% 0.0500 90);
   --tabaq-color-success-tint: oklch(36.00% 0.0500 155);
-  --tabaq-color-accent: oklch(74.00% 0.1159 255);
+  --tabaq-color-accent: oklch(75.00% 0.1110 255);
   --tabaq-color-accent-tint: oklch(36.00% 0.0876 255);
 }
 
