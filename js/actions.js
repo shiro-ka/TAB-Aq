@@ -1,8 +1,7 @@
-import { store, save, currentDesk, freeCell, fits, newKey, desktops, placeOn, COLS, ROWS } from './store.js';
-import { mark, pathOf, folders, folderLabel, saveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants } from './marks.js';
+import { store, change, currentDeskId, newKey, setPage } from './store.js';
+import { WIDGETS } from './state.js';
+import { mark, pathOf, folders, folderLabel, ensureSaveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
-import { WIDGETS } from './widgets.js';
-import { render } from './bus.js';
 
 export function flash(k) {
     requestAnimationFrame(() => {
@@ -11,50 +10,42 @@ export function flash(k) {
     });
 }
 
-export function place(ref, at) {
+function failed() { toast('保存できませんでした。もう一度試してください'); }
+
+export function place(ref, at, saved) {
     const m = mark(ref);
-    if (!m) return;
-    const r = placeOn(store.page, ref, at);
-    if (r.have) { toast(`「${m.title}」はこのデスクトップにもう置いてあります`); flash(r.have); return; }
-    if (r.full) { toast('空いている升目がありません'); return; }
-    save(); render(); flash(r.placed);
-    toast(`「${m.title}」を置きました`);
+    if (!m) return null;
+    const { now, done } = change({ t: 'place', desk: currentDeskId(), ref, k: newKey('i'), at, cols: store.viewCols });
+    done.catch(failed);
+    const head = saved ? `「${saved}」に保存しました。` : '';
+    if (now.have) { toast(`${head}「${m.title}」はこのデスクトップにもう置いてあります`); flash(now.have); }
+    else if (now.full) toast(`${head}置く空きがありません`);
+    else { flash(now.placed); toast(saved ? `「${saved}」に保存して置きました` : `「${m.title}」を置きました`); }
+    return now;
 }
 
 export function placeWidget(kind, data, at) {
     const def = WIDGETS[kind];
-    const items = currentDesk();
-    const it = { k: newKey('w'), widget: kind, w: def.w, h: def.h };
-    if (data) it.data = data;
-    const spot = at && fits(items, it, at.c, at.r) ? at : freeCell(items, it);
-    if (!spot) { toast(`${def.label}のウィジェットの入る空きがありません`); return; }
-    Object.assign(it, spot);
-    items.push(it);
-    save(); render(); flash(it.k);
+    const { now, done } = change({ t: 'widget', desk: currentDeskId(), widget: kind, data, k: newKey('w'), at, cols: store.viewCols });
+    done.catch(failed);
+    if (now.full) toast(`${def.label}のウィジェットの入る空きがありません`);
+    else if (now.placed) flash(now.placed);
 }
 
 export function resize(it, w, h) {
-    const items = currentDesk();
-    const next = { ...it, w, h };
-    let spot = null;
-    for (let r = it.r - h; r <= it.r + ROWS; r++) for (let c = it.c - w; c <= it.c + COLS; c++) {
-        if (!fits(items, next, c, r, it)) continue;
-        const d = Math.abs(c - it.c) + Math.abs(r - it.r);
-        if (!spot || d < spot.d) spot = { c, r, d };
-    }
-    if (!spot) { toast('この大きさが入る空きがありません'); return; }
-    Object.assign(it, { w, h, c: spot.c, r: spot.r });
-    save(); render();
+    const { now, done } = change({ t: 'resize', k: it.k, w, h });
+    done.catch(failed);
+    if (now.full) toast('この大きさが入る空きがありません');
 }
 
 export function unplace(k) {
-    const items = currentDesk();
-    const i = items.findIndex(o => o.k === k);
-    if (i < 0) return;
-    const [it] = items.splice(i, 1);
-    save(); render();
+    const { now, done } = change({ t: 'remove', k });
+    done.catch(failed);
+    const it = now.removed;
+    if (!it) return;
     if (it.widget) toast(`${WIDGETS[it.widget]?.label || ''}のウィジェットを外しました`);
-    else toast(`「${mark(it.ref)?.title || ''}」をデスクトップから外しました（ブックマークは残っています）`);
+    else if (mark(it.ref)) toast(`「${mark(it.ref).title}」をデスクトップから外しました（ブックマークは残っています）`);
+    else toast('見つからないブックマークのアイコンを外しました');
 }
 
 export async function deleteMark(id) {
@@ -69,10 +60,9 @@ export async function deleteMark(id) {
     });
     if (!ok) return;
     const gone = descendants(id);
-    await removeMark(id);
-    for (const d of store.layout.desktops) d.items = d.items.filter(o => !o.ref || !gone.has(o.ref));
+    try { await removeMark(id); } catch { toast('ブックマークを削除できませんでした'); return; }
+    change({ t: 'drop', refs: [...gone] }).done.catch(failed);
     closeOverlays();
-    save(); render();
     toast(`「${m.title}」をブックマークから削除しました`);
 }
 
@@ -80,25 +70,29 @@ export async function rename(id) {
     const m = mark(id);
     const got = await formBox({ title: '名前を変える', ok: '変える', fields: [{ name: 'title', label: '名前', value: m.title }] });
     if (!got || !got.title) return;
-    await renameMark(id, got.title);
-    render();
+    try { await renameMark(id, got.title); } catch { toast('名前を変えられませんでした'); }
 }
 
 export async function relink(id) {
     const m = mark(id);
     const got = await formBox({ title: 'URL を変える', ok: '変える', fields: [{ name: 'url', label: 'URL', value: m.url }] });
-    if (!got || !/^https?:\/\//.test(got.url)) return;
-    await relinkMark(id, got.url);
-    render();
+    if (!got) return;
+    if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return; }
+    try { await relinkMark(id, got.url); } catch { toast('URL を変えられませんでした'); }
 }
 
 function folderOptions() {
     return folders().map(f => ({ value: f.id, label: folderLabel(f.id) })).sort((a, b) => a.label.localeCompare(b.label, 'ja'));
 }
 
+async function saveFolder() {
+    const saveTo = await ensureSaveFolder(store.settings.saveTo);
+    if (store.settings.saveTo !== saveTo) change({ t: 'set', values: { saveTo } });
+    return saveTo;
+}
+
 export async function newBookmark(url, at) {
-    const saveTo = await saveFolder(store.settings.saveTo);
-    if (store.settings.saveTo !== saveTo) { store.settings.saveTo = saveTo; save(); }
+    const saveTo = await saveFolder();
     const got = await formBox({
         title: '新しいブックマーク',
         ok: '作って置く',
@@ -111,8 +105,9 @@ export async function newBookmark(url, at) {
     if (!got) return;
     if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return; }
     const title = got.title || hostOf(got.url);
-    const id = await createMark(got.folder, title, got.url);
-    place(id, at);
+    let id;
+    try { id = await createMark(got.folder, title, got.url); } catch { toast('ブックマークを作れませんでした'); return; }
+    place(id, at, folderLabel(got.folder));
 }
 
 function hostOf(url) {
@@ -122,11 +117,12 @@ function hostOf(url) {
 export async function quickAdd(url, at, title) {
     const have = findByUrl(url);
     if (have) { place(have.id, at); return; }
-    const saveTo = await saveFolder(store.settings.saveTo);
-    if (store.settings.saveTo !== saveTo) { store.settings.saveTo = saveTo; save(); }
-    const id = await createMark(saveTo, title || hostOf(url), url);
-    place(id, at);
-    toast(`「${folderLabel(saveTo)}」に保存して置きました`);
+    let saveTo, id;
+    try {
+        saveTo = await saveFolder();
+        id = await createMark(saveTo, title || hostOf(url), url);
+    } catch { toast('ブックマークを作れませんでした'); return; }
+    place(id, at, folderLabel(saveTo));
 }
 
 export async function editLink(it) {
@@ -155,27 +151,4 @@ export function openUrl(url, how) {
     else browser.tabs.update({ url });
 }
 
-export async function prune() {
-    if (store.settings.sync) return;
-    const unknown = new Set();
-    for (const d of store.layout.desktops) for (const o of d.items) if (o.ref && !mark(o.ref)) unknown.add(o.ref);
-    if (!unknown.size) return;
-    const gone = new Set();
-    for (const id of unknown) {
-        try { await browser.bookmarks.get(id); } catch { gone.add(id); }
-    }
-    if (!gone.size) return;
-    let changed = false;
-    for (const d of store.layout.desktops) {
-        const before = d.items.length;
-        d.items = d.items.filter(o => !o.ref || !gone.has(o.ref));
-        if (d.items.length !== before) changed = true;
-    }
-    if (changed) save();
-}
-
-export function goPage(i) {
-    const n = desktops().length;
-    store.page = Math.max(0, Math.min(i, n - 1));
-    render();
-}
+export function goPage(i) { setPage(i); }

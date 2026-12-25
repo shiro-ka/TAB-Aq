@@ -1,12 +1,9 @@
 import { el } from './ui.js';
 import { fillFavicon } from './favicon.js';
-import { save } from './store.js';
+import { draft } from './store.js';
+import { WIDGETS } from './state.js';
 
-export const WIDGETS = {
-    clock: { label: '時計', w: 3, h: 2, sizes: [[2, 1], [3, 2], [4, 2]] },
-    memo: { label: 'メモ', w: 4, h: 2, sizes: [[2, 2], [4, 2], [4, 3], [6, 4]] },
-    link: { label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]] }
-};
+export { WIDGETS };
 
 function tick(box) {
     const d = new Date();
@@ -32,7 +29,7 @@ export function widgetNode(it) {
         ta.value = it.data?.text || '';
         ta.placeholder = 'ここにメモ';
         ta.setAttribute('aria-label', 'メモ');
-        ta.addEventListener('input', () => { it.data = { ...(it.data || {}), text: ta.value }; save(); });
+        ta.addEventListener('input', () => draft(it.k, { text: ta.value }));
         ta.addEventListener('pointerdown', e => e.stopPropagation());
         w.append(el('div', 'memo-head', 'メモ'), ta);
         return w;

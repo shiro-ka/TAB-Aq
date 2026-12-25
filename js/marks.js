@@ -1,26 +1,31 @@
 const OTHER = 'unfiled_____';
 
-const nodes = new Map();
+let nodes = new Map();
+let loaded = false;
 const listeners = new Set();
 
 export function onMarksChange(fn) { listeners.add(fn); }
 
-function walk(node, parentId) {
-    nodes.set(node.id, { id: node.id, title: node.title, url: node.url, parentId, folder: !node.url && node.type !== 'separator', separator: node.type === 'separator', index: node.index });
-    for (const child of node.children || []) walk(child, node.id);
+function walk(into, node, parentId) {
+    into.set(node.id, { id: node.id, title: node.title, url: node.url, parentId, folder: !node.url && node.type !== 'separator', separator: node.type === 'separator', index: node.index });
+    for (const child of node.children || []) walk(into, child, node.id);
 }
 
 export async function loadMarks() {
-    nodes.clear();
     const [root] = await browser.bookmarks.getTree();
-    walk(root, null);
+    const next = new Map();
+    walk(next, root, null);
+    nodes = next;
+    loaded = true;
 }
+
+export function marksLoaded() { return loaded; }
 
 let timer = null;
 function refresh() {
     clearTimeout(timer);
     timer = setTimeout(async () => {
-        await loadMarks();
+        try { await loadMarks(); } catch { return; }
         for (const fn of listeners) fn();
     }, 80);
 }
@@ -54,10 +59,14 @@ export function folderLabel(id) {
     return p ? p + ' › ' + n.title : n.title;
 }
 
-export async function saveFolder(saveTo) {
-    if (saveTo && nodes.has(saveTo)) return saveTo;
-    const existing = childrenOf(OTHER).find(n => n.folder && n.title === 'TABaq');
-    if (existing) return existing.id;
+export function findSaveFolder(saveTo) {
+    if (saveTo && nodes.get(saveTo)?.folder) return saveTo;
+    return childrenOf(OTHER).find(n => n.folder && n.title === 'TABaq')?.id || null;
+}
+
+export async function ensureSaveFolder(saveTo) {
+    const found = findSaveFolder(saveTo);
+    if (found) return found;
     const made = await browser.bookmarks.create({ parentId: OTHER, title: 'TABaq' });
     await loadMarks();
     return made.id;

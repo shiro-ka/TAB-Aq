@@ -1,5 +1,6 @@
-import { store, saveNow, setWallpaper, sharedSettings, LOCAL_ONLY } from './store.js';
-import { loadMarks, mark, findByUrl, saveFolder, createMark } from './marks.js';
+import { store, change, setWallpaper, setPage } from './store.js';
+import { sharedSettings } from './state.js';
+import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark } from './marks.js';
 
 export function exportBackup() {
     const marks = {};
@@ -23,27 +24,29 @@ export async function readBackup(file) {
 
 export async function restoreBackup(data) {
     await loadMarks();
-    const folder = await saveFolder(data.settings?.saveTo || store.settings.saveTo);
+    let folder = null;
     let made = 0, lost = 0;
-    for (const d of data.layout.desktops) {
+    const layout = structuredClone(data.layout);
+    for (const d of layout.desktops) {
         const keep = [];
-        for (const it of d.items) {
+        for (const it of d.items || []) {
             if (!it.ref || mark(it.ref)) { keep.push(it); continue; }
             const m = data.marks?.[it.ref];
             if (!m?.url) { lost++; continue; }
             const have = findByUrl(m.url);
-            it.ref = have ? have.id : await createMark(folder, m.title || m.url, m.url);
-            if (!have) made++;
+            if (have) it.ref = have.id;
+            else {
+                folder ||= await ensureSaveFolder(store.settings.saveTo);
+                it.ref = await createMark(folder, m.title || m.url, m.url);
+                made++;
+            }
             keep.push(it);
         }
         d.items = keep;
     }
-    store.layout = data.layout;
-    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, store.settings[k]]));
-    Object.assign(store.settings, sharedSettings(data.settings || {}), keep);
-    store.page = 0;
-    await saveNow();
+    if (folder && folder !== store.settings.saveTo) change({ t: 'set', values: { saveTo: folder } });
+    await change({ t: 'replace', layout, settings: data.settings || {}, why: 'バックアップから戻す前' }).done;
+    setPage(0);
     await setWallpaper(data.wallpaper || null);
-    await loadMarks();
     return { made, lost };
 }

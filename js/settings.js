@@ -1,8 +1,40 @@
-import { el, button, overlay, toast, confirmBox } from './ui.js';
+import { el, button, overlay, toast, confirmBox, choiceBox } from './ui.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
-import { store, save, WALLS, CELLS, setWallpaper, setSync } from './store.js';
-import { folders, folderLabel, saveFolder } from './marks.js';
-import { render } from './bus.js';
+import { store, change, ask, setWallpaper, setPage, onSyncState, onStoreChange, newKey } from './store.js';
+import { WALLS, CELLS } from './state.js';
+import { folders, folderLabel, findSaveFolder } from './marks.js';
+
+const set = values => change({ t: 'set', values }).done.catch(() => toast('設定を保存できませんでした'));
+
+export function syncLine() {
+    const s = store.syncState || {};
+    if (!store.settings.sync) return '';
+    if (s.error) return s.error;
+    if (s.dirty) return '同期にまだ書いていない変更があります。書き終わるまで、この Firefox の並びを使います';
+    return '同期しています';
+}
+
+function countText(c) {
+    return `デスクトップ ${c.desktops} 枚・ブックマーク ${c.marks} 個・ウィジェット ${c.widgets} 個`;
+}
+
+async function turnSyncOn() {
+    let r = await ask({ t: 'sync-on', use: 'ask' });
+    if (r?.ask) {
+        const use = await choiceBox({
+            title: '同期とこの Firefox で並びが違います',
+            message: `同期にある並び: ${countText(r.remote)}\nこの Firefox の並び: ${countText(r.local)}\n選ばなかったほうの並びは1つ残し、設定の「置き換える前の並びに戻す」で戻せます。`,
+            choices: [
+                { value: null, label: 'やめる' },
+                { value: 'local', label: 'この Firefox の並びを使う' },
+                { value: 'remote', label: '同期の並びに合わせる', cls: 'primary' }
+            ]
+        });
+        if (!use) return null;
+        r = await ask({ t: 'sync-on', use });
+    }
+    return r;
+}
 
 export function applyLook() {
     const root = document.documentElement;
@@ -45,11 +77,10 @@ export async function openSettings() {
     multiBox.checked = s.multi;
     multi.append(multiBox);
     multiBox.addEventListener('change', () => {
-        s.multi = multiBox.checked;
-        if (s.multi && store.layout.desktops.length < 2) store.layout.desktops.push({ items: [] });
-        if (!s.multi) store.page = 0;
-        save(); render();
-        toast(s.multi ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : '1枚目のデスクトップだけを出します（ほかのデスクトップは残っています）');
+        const on = multiBox.checked;
+        change({ t: 'set', values: { multi: on }, desk: newKey('d') }).done.catch(() => toast('設定を保存できませんでした'));
+        if (!on) setPage(0);
+        toast(on ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : '1枚目のデスクトップだけを出します（ほかのデスクトップは残っています）');
     });
 
     const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
@@ -62,8 +93,7 @@ export async function openSettings() {
             const ok = await browser.permissions.request({ permissions: ['tabs'] });
             if (!ok) { starBox.checked = false; return; }
         }
-        s.autoStar = starBox.checked;
-        save();
+        set({ autoStar: starBox.checked });
     });
 
     const sync = el('label', 'check', 'Firefox アカウントで並びと設定を同期する');
@@ -71,25 +101,70 @@ export async function openSettings() {
     syncBox.type = 'checkbox';
     syncBox.checked = s.sync;
     sync.append(syncBox);
+    const syncNote = el('small', 'sync-line');
+    const showSync = () => { syncNote.textContent = syncLine(); syncNote.hidden = !syncNote.textContent; };
+    showSync();
+    const offSync = onSyncState(() => box.isConnected ? showSync() : offSync());
     syncBox.addEventListener('change', async () => {
-        const took = await setSync(syncBox.checked);
-        if (took) { o.remove(); render(); }
-        toast(!syncBox.checked ? '同期をやめました。今の並びはこの Firefox に残ります'
-            : took ? 'ほかの Firefox で同期した並びに揃えました'
-            : '同期を始めました。ほかの Firefox でもオンにすると、この並びに揃います');
+        syncBox.disabled = true;
+        try {
+            if (!syncBox.checked) {
+                await change({ t: 'set', values: { sync: false } }).done;
+                toast('同期をやめました。今の並びはこの Firefox に残ります');
+                return;
+            }
+            const r = await turnSyncOn();
+            if (!r || r.error) {
+                syncBox.checked = false;
+                if (r?.error) toast(r.error);
+                return;
+            }
+            toast(r.took ? '同期の並びに合わせました。前の並びは「置き換える前の並びに戻す」で戻せます'
+                : r.wrote ? '同期を始めました。ほかの Firefox でもオンにすると、この並びを選べます'
+                : '同期を始めました');
+        } catch {
+            syncBox.checked = store.settings.sync;
+            toast('同期を切り替えられませんでした');
+        } finally {
+            syncBox.disabled = false;
+            showSync();
+        }
     });
+
+    const beforeField = el('div', 'field before-field');
+    const showBefore = () => {
+        const b = store.before;
+        beforeField.hidden = !b;
+        if (!b) return;
+        const when = new Date(b.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        beforeField.replaceChildren(el('span', null, `残してある並び: ${b.why}（${when}）`), button('btn', '置き換える前の並びに戻す', async () => {
+            const ok = await confirmBox({ title: '残してある並びに戻す', message: '今の並びと入れ替えます。今の並びは代わりに残すので、もう一度押すと戻せます。', ok: '戻す' });
+            if (!ok) return;
+            try {
+                const r = await ask({ t: 'restore-before' });
+                toast(r?.restored ? '戻しました' : '残してある並びがありません');
+            } catch { toast('戻せませんでした'); }
+        }));
+    };
+    showBefore();
+    const offBefore = onStoreChange(() => box.isConnected ? showBefore() : offBefore());
 
     const saveField = el('label', 'field', 'TAB Aq で作ったブックマークの既定の保存先');
     const saveSel = el('select');
-    const current = await saveFolder(s.saveTo);
-    if (s.saveTo !== current) { s.saveTo = current; save(); }
+    const current = findSaveFolder(s.saveTo);
+    if (!current) {
+        const o = el('option', null, 'その他のブックマーク › TABaq（最初に保存するときに作ります）');
+        o.value = '';
+        o.selected = true;
+        saveSel.append(o);
+    }
     for (const f of folders().map(f => ({ id: f.id, label: folderLabel(f.id) })).sort((a, b) => a.label.localeCompare(b.label, 'ja'))) {
         const o = el('option', null, f.label);
         o.value = f.id;
         if (f.id === current) o.selected = true;
         saveSel.append(o);
     }
-    saveSel.addEventListener('change', () => { s.saveTo = saveSel.value; save(); });
+    saveSel.addEventListener('change', () => set({ saveTo: saveSel.value || null }));
     saveField.append(saveSel);
 
     const gridField = el('label', 'field', '並べ方');
@@ -112,21 +187,21 @@ export async function openSettings() {
     cellField.append(cellSel);
     cellField.hidden = s.grid === 'fixed';
     gridSel.addEventListener('change', () => {
-        s.grid = gridSel.value;
-        cellField.hidden = s.grid === 'fixed';
-        save(); render();
+        cellField.hidden = gridSel.value === 'fixed';
+        set({ grid: gridSel.value });
     });
-    cellSel.addEventListener('change', () => { s.cell = Number(cellSel.value); save(); render(); });
+    cellSel.addEventListener('change', () => set({ cell: Number(cellSel.value) }));
 
     const wallField = el('div', 'field', '壁紙');
     const swatches = el('div', 'swatches');
-    const mark = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === s.wall)));
+    const mark = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === store.settings.wall)));
     for (const w of WALLS) {
         const b = button('swatch');
         b.dataset.key = w.key;
         b.style.background = w.color;
-        b.setAttribute('aria-label', w.key);
-        b.addEventListener('click', () => { s.wall = w.key; save(); applyLook(); mark(); });
+        b.setAttribute('aria-label', w.label);
+        b.title = w.label;
+        b.addEventListener('click', () => { set({ wall: w.key }); applyLook(); mark(); });
         swatches.append(b);
     }
     const file = el('input');
@@ -140,8 +215,8 @@ export async function openSettings() {
         if (!f) return;
         try {
             await setWallpaper(await readImage(f));
-            s.wall = 'image';
-            save(); applyLook(); mark();
+            await change({ t: 'set', values: { wall: 'image' } }).done;
+            mark();
         } catch {
             toast('画像を読み込めませんでした');
         }
@@ -163,7 +238,7 @@ export async function openSettings() {
     let fontTimer;
     fontInput.addEventListener('input', () => {
         clearTimeout(fontTimer);
-        fontTimer = setTimeout(() => { s.font = fontInput.value.trim(); save(); applyLook(); checkFont(); }, 300);
+        fontTimer = setTimeout(() => { set({ font: fontInput.value.trim() }); applyLook(); checkFont(); }, 300);
     });
     fontField.append(fontInput, fontNote);
     checkFont();
@@ -182,9 +257,9 @@ export async function openSettings() {
         if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
         const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
         if (!ok) return;
-        const r = await restoreBackup(data);
+        let r;
+        try { r = await restoreBackup(data); } catch { toast('戻せませんでした'); return; }
         o.remove();
-        applyLook(); render();
         toast(`戻しました${r.made ? `（ブックマークを ${r.made} 件作り直しました）` : ''}${r.lost ? `。フォルダ ${r.lost} 件は見つからず外しました` : ''}`);
     });
     backRow.append(button('btn', '書き出す', exportBackup), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
@@ -193,6 +268,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const o = overlay(box);
     act.append(button('btn primary', '閉じる', () => o.remove()));
-    box.append(multi, gridField, cellField, star, sync, saveField, wallField, fontField, backField, act);
+    box.append(multi, gridField, cellField, star, sync, syncNote, beforeField, saveField, wallField, fontField, backField, act);
     multiBox.focus();
 }

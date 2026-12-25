@@ -1,6 +1,6 @@
 import { el } from './ui.js';
 import { allMarks, pathOf, onMarksChange } from './marks.js';
-import { currentDesk } from './store.js';
+import { currentItems } from './store.js';
 import { fillFavicon } from './favicon.js';
 import { place } from './actions.js';
 
@@ -19,7 +19,7 @@ export function closeDrawer() { drawer.classList.remove('open'); }
 export function renderDrawer() {
     if (!drawer.classList.contains('open')) return;
     const q = search.value.trim().toLowerCase();
-    const on = new Set(currentDesk().map(o => o.ref));
+    const on = new Set(currentItems().map(o => o.ref));
     const rows = [];
     for (const m of allMarks()) {
         const where = pathOf(m.id);

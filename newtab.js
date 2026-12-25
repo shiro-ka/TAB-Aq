@@ -1,4 +1,5 @@
-import { store, loadStore, save, desktops, currentDesk, size, fits, freeCell, axes, COLS, ROWS, onStoreChange, onSyncFail } from './js/store.js';
+import { store, loadStore, change, desktops, currentItems, currentDeskId, setPage, newKey, onStoreChange, onSyncState } from './js/store.js';
+import { size, fits as fitsIn, growth, COLS, ROWS } from './js/state.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
 import { el, button, menu, toast } from './js/ui.js';
@@ -6,9 +7,13 @@ import { iconNode } from './js/icons.js';
 import { widgetNode, WIDGETS } from './js/widgets.js';
 import { openFolder } from './js/folder.js';
 import { openDrawer, renderDrawer } from './js/drawer.js';
-import { openSettings, applyLook } from './js/settings.js';
-import { setRender } from './js/bus.js';
-import { place, placeWidget, resize, unplace, deleteMark, rename, relink, newBookmark, quickAdd, editLink, addLinkWidget, openUrl, prune, goPage } from './js/actions.js';
+import { openSettings, applyLook, syncLine } from './js/settings.js';
+import { place, placeWidget, resize, unplace, deleteMark, rename, relink, newBookmark, quickAdd, editLink, addLinkWidget, openUrl, goPage } from './js/actions.js';
+
+const axes = () => growth(store.settings);
+const fits = (items, it, c, r, ignore) => fitsIn(store.settings, items, it, c, r, ignore);
+const currentDesk = currentItems;
+const failed = () => toast('保存できませんでした。もう一度試してください');
 
 const pagesEl = document.querySelector('.pages');
 const track = document.querySelector('.track');
@@ -39,8 +44,23 @@ function frameOf(items, cell) {
     return { oc, or, cols: ec - oc, rows: er - or, cell };
 }
 
+let renderLater = false;
+
+function itemNode(it, f, cell, keep) {
+    const s = size(it);
+    const node = keep || el('div', 'item');
+    node.dataset.k = it.k;
+    node.style.left = (it.c - f.oc) * cell + 'px';
+    node.style.top = (it.r - f.or) * cell + 'px';
+    node.style.width = s.w * cell + 'px';
+    node.style.height = s.h * cell + 'px';
+    if (!keep) node.append(it.widget ? widgetNode(it) : iconNode(it.ref));
+    return node;
+}
+
 function render() {
-    prune();
+    if (drag?.moved) { renderLater = true; return; }
+    renderLater = false;
     const cell = cellPx();
     const root = document.documentElement;
     root.style.setProperty('--cell', cell + 'px');
@@ -50,29 +70,24 @@ function render() {
     const desks = desktops();
     if (store.page >= desks.length) store.page = desks.length - 1;
     const before = [...track.children].map((p, i) => frames[i] && { sl: p.scrollLeft, st: p.scrollTop, f: frames[i] });
+    const typing = document.activeElement?.closest?.('.track .item');
     frames = [];
-    track.replaceChildren(...desks.map((desk, pi) => {
-        const page = el('div', 'page' + (pi === store.page ? ' current' : ''));
-        const grid = el('div', 'grid');
-        const shown = desk.items.filter(it => !it.ref || mark(it.ref));
-        const f = frameOf(shown, cell);
+    if (track.children.length !== desks.length) track.replaceChildren(...desks.map(() => { const p = el('div', 'page'); p.append(el('div', 'grid')); return p; }));
+    desks.forEach((desk, pi) => {
+        const page = track.children[pi];
+        page.classList.toggle('current', pi === store.page);
+        const grid = page.querySelector('.grid');
+        const f = frameOf(desk.items, cell);
         frames[pi] = f;
         grid.style.width = f.cols * cell + 'px';
         grid.style.height = f.rows * cell + 'px';
-        for (const it of shown) {
-            const s = size(it);
-            const node = el('div', 'item');
-            node.dataset.k = it.k;
-            node.style.left = (it.c - f.oc) * cell + 'px';
-            node.style.top = (it.r - f.or) * cell + 'px';
-            node.style.width = s.w * cell + 'px';
-            node.style.height = s.h * cell + 'px';
-            node.append(it.widget ? widgetNode(it) : iconNode(it.ref));
-            grid.append(node);
+        const keep = typing && grid.contains(typing) && desk.items.find(it => it.k === typing.dataset.k) ? typing : null;
+        for (const n of [...grid.children]) if (n !== keep) n.remove();
+        for (const it of desk.items) {
+            if (keep && it.k === keep.dataset.k) itemNode(it, f, cell, keep);
+            else grid.append(itemNode(it, f, cell));
         }
-        page.append(grid);
-        return page;
-    }));
+    });
     [...track.children].forEach((page, pi) => {
         const f = frames[pi];
         const b = before[pi];
@@ -89,9 +104,9 @@ function render() {
             dotsEl.append(d);
         });
         const add = button('dot-add', '+', () => {
-            store.layout.desktops.push({ items: [] });
-            save();
-            goPage(store.layout.desktops.length - 1);
+            const { now, done } = change({ t: 'add-desk', id: newKey('d') });
+            done.catch(failed);
+            goPage(now.index);
             toast('空のデスクトップを足しました');
         });
         add.setAttribute('aria-label', 'デスクトップを足す');
@@ -99,7 +114,6 @@ function render() {
     }
     renderDrawer();
 }
-setRender(render);
 
 function currentPage() { return document.querySelector('.page.current'); }
 function currentGrid() { return document.querySelector('.page.current .grid'); }
@@ -116,7 +130,7 @@ function itemMenu(x, y, it) {
         const entries = [{ head: `${WIDGETS[it.widget]?.label || ''}のウィジェット` }];
         if (it.widget === 'link') {
             entries.push({ label: '開く', run: () => openUrl(it.data.url) }, { label: '新しいタブで開く', run: () => openUrl(it.data.url, 'tab') }, '-');
-            entries.push({ label: 'リンクを変える…', run: async () => { const d = await editLink(it); if (d) { it.data = d; save(); render(); } } });
+            entries.push({ label: 'リンクを変える…', run: async () => { const d = await editLink(it); if (d) change({ t: 'data', k: it.k, data: d }).done.catch(failed); } });
         }
         const sizes = (WIDGETS[it.widget]?.sizes || []).filter(([w, h]) => w !== size(it).w || h !== size(it).h);
         if (sizes.length) entries.push(...sizes.map(([w, h]) => ({ label: `大きさを ${w}×${h} にする`, run: () => resize(it, w, h) })), '-');
@@ -125,6 +139,10 @@ function itemMenu(x, y, it) {
         return;
     }
     const m = mark(it.ref);
+    if (!m) {
+        menu(x, y, [{ head: 'この Firefox に見つからないブックマーク' }, { label: 'デスクトップから外す', run: () => unplace(it.k) }]);
+        return;
+    }
     const entries = [{ head: m.folder ? 'フォルダ' : m.url }];
     if (m.folder) entries.push({ label: '開く', run: () => openFolder(it.ref) });
     else entries.push({ label: '開く', run: () => openUrl(m.url) }, { label: '新しいタブで開く', run: () => openUrl(m.url, 'tab') }, { label: '新しいウィンドウで開く', run: () => openUrl(m.url, 'window') });
@@ -162,7 +180,7 @@ track.addEventListener('pointerdown', e => {
 function swapTarget(it, c, r) {
     const s = size(it);
     if (s.w !== 1 || s.h !== 1) return null;
-    return currentDesk().find(o => o !== it && (!o.ref || mark(o.ref)) && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
+    return currentDesk().find(o => o.k !== it.k && o.c === c && o.r === r && size(o).w === 1 && size(o).h === 1) || null;
 }
 
 const EDGE = 40;
@@ -187,22 +205,27 @@ function edgeOf(x) {
 function carry(dir) {
     const d = drag;
     if (!d) return false;
-    const from = currentDesk();
-    const to = desktops()[store.page + dir].items;
-    if (d.it.ref && to.some(o => o.ref === d.it.ref)) { toast('隣のデスクトップにもう置いてあります'); return false; }
-    const spot = freeCell(to, d.it);
-    if (!spot) { toast('隣のデスクトップに空きがありません'); return false; }
-    from.splice(from.indexOf(d.it), 1);
-    Object.assign(d.it, spot);
-    to.push(d.it);
-    save();
-    goPage(store.page + dir);
+    const to = desktops()[store.page + dir];
+    if (!to) return false;
+    const { now, done } = change({ t: 'move', k: d.it.k, desk: to.id, cols: store.viewCols });
+    done.catch(failed);
+    if (now.have) { toast('隣のデスクトップにもう置いてあります'); return false; }
+    if (now.full || now.gone) { toast('隣のデスクトップに空きがありません'); return false; }
+    store.page += dir;
+    d.slot.remove();
+    drag = null;
+    render();
+    drag = d;
+    const it = currentDesk().find(o => o.k === d.it.k);
+    if (!it) { drag = null; return false; }
+    d.it = it;
     const grid = currentGrid();
     grid.classList.add('dropping');
-    grid.querySelector(`[data-k="${d.it.k}"]`)?.classList.add('dragging');
+    d.node = grid.querySelector(`[data-k="${it.k}"]`) || d.node;
+    d.node.classList.add('dragging');
     d.slot = el('div', 'slot');
     grid.append(d.slot);
-    d.target = { c: spot.c, r: spot.r };
+    d.target = { c: it.c, r: it.r };
     return true;
 }
 
@@ -302,7 +325,8 @@ addEventListener('pointerup', e => {
         if (it.widget === 'link') openUrl(it.data.url, d.ctrl ? 'tab' : null);
         else if (it.ref) {
             const m = mark(it.ref);
-            if (m.folder) openFolder(it.ref);
+            if (!m) toast('このブックマークはこの Firefox に見つかりません。メニューから外せます');
+            else if (m.folder) openFolder(it.ref);
             else openUrl(m.url, d.ctrl ? 'tab' : null);
         }
         return;
@@ -311,13 +335,9 @@ addEventListener('pointerup', e => {
     d.slot.remove();
     currentGrid()?.classList.remove('dropping');
     const { c, r } = d.target;
-    if (fits(currentDesk(), d.it, c, r)) { d.it.c = c; d.it.r = r; }
-    else {
-        const other = swapTarget(d.it, c, r);
-        if (other) { other.c = d.it.c; other.r = d.it.r; d.it.c = c; d.it.r = r; }
-        else toast('そこには置けません（ほかのものと重なります）');
-    }
-    save();
+    const { now, done } = change({ t: 'move', k: d.it.k, c, r });
+    done.catch(failed);
+    if (now.blocked) toast('そこには置けません（ほかのものと重なります）');
     render();
 });
 
@@ -327,6 +347,7 @@ addEventListener('pointercancel', () => {
     clearInterval(drag.scroller);
     drag.ghost?.remove();
     drag.slot?.remove();
+    drag.node?.classList.remove('dragging');
     drag = null;
     render();
 });
@@ -399,9 +420,28 @@ document.querySelector('.bar-settings').addEventListener('click', openSettings);
 addEventListener('resize', render);
 onMarksChange(render);
 onStoreChange(render);
-onSyncFail(() => toast('同期できませんでした。Firefox の同期に置ける大きさ（全部で約100KB）を超えているかもしれません。この Firefox には保存してあります'));
+
+const syncBtn = document.querySelector('.bar-sync');
+let slowTimer = null;
+function showSync() {
+    const s = store.syncState || {};
+    clearTimeout(slowTimer);
+    const on = store.settings.sync;
+    syncBtn.classList.toggle('error', !!(on && s.error));
+    syncBtn.title = on ? syncLine() : '';
+    if (on && s.error) { syncBtn.textContent = '同期できていません'; syncBtn.hidden = false; }
+    else if (on && s.dirty) { syncBtn.hidden = true; slowTimer = setTimeout(() => { syncBtn.textContent = '同期に書いています'; syncBtn.hidden = false; }, 5000); }
+    else syncBtn.hidden = true;
+}
+syncBtn.addEventListener('click', openSettings);
+onSyncState((s, prev) => {
+    showSync();
+    if (s.error && s.error !== prev?.error) toast(s.error);
+});
+onStoreChange(showSync);
 
 (async () => {
     await Promise.all([loadStore(), loadMarks(), loadFaviconCache()]);
     render();
+    showSync();
 })();

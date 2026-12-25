@@ -77,6 +77,23 @@ export function confirmBox({ title, message, ok, danger }) {
     });
 }
 
+export function choiceBox({ title, message, choices }) {
+    return new Promise(resolve => {
+        const box = el('div', 'dialog');
+        box.setAttribute('role', 'dialog');
+        box.append(el('h2', null, title));
+        if (message) box.append(el('p', null, message));
+        const act = el('div', 'actions choices');
+        const o = overlay(box);
+        const done = v => { o.remove(); resolve(v); };
+        o.addEventListener('pointerdown', e => { if (e.target === o) resolve(null); });
+        const buttons = choices.map(c => button('btn ' + (c.cls || ''), c.label, () => done(c.value)));
+        act.append(...buttons);
+        box.append(act);
+        buttons[buttons.length - 1].focus();
+    });
+}
+
 export function formBox({ title, fields, ok }) {
     return new Promise(resolve => {
         const box = el('form', 'dialog');

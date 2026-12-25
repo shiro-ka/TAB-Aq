@@ -20,7 +20,7 @@ async function init() {
         const sel = $('.pop-desk-sel');
         desktops().forEach((d, i) => {
             const o = document.createElement('option');
-            o.value = String(i);
+            o.value = d.id;
             o.textContent = `${i + 1}枚目`;
             sel.append(o);
         });
@@ -29,9 +29,13 @@ async function init() {
     const button = $('.pop-place');
     button.addEventListener('click', async () => {
         button.disabled = true;
-        const desk = Number($('.pop-desk-sel').value || 0);
-        const r = await browser.runtime.sendMessage({ type: 'place-page', url: tab.url, title: tab.title, desk });
-        $('.pop-result').textContent = r.full ? '空いている升目がありません' : r.have ? 'このデスクトップにもう置いてあります' : '置きました';
+        const desk = $('.pop-desk-sel').value || desktops()[0].id;
+        try {
+            const r = await browser.runtime.sendMessage({ type: 'place-page', url: tab.url, title: tab.title, desk });
+            $('.pop-result').textContent = r.full ? '空いている升目がありません' : r.have ? 'このデスクトップにもう置いてあります' : '置きました';
+        } catch {
+            $('.pop-result').textContent = '置けませんでした';
+        }
         button.disabled = false;
     });
 }

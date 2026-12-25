@@ -24,6 +24,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .bar { display: flex; justify-content: flex-end; gap: 8px; min-height: 36px; }
 .bar-btn { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 13px; }
 .bar-btn:hover { background: var(--raise); }
+.bar-sync { margin-right: auto; color: var(--ink-soft); }
+.bar-sync.error { color: var(--danger); }
 .pages { flex: 1; position: relative; overflow: hidden; }
 .track { display: flex; height: 100%; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .page { flex: 0 0 100%; display: flex; overflow: auto; scrollbar-width: thin; }
@@ -45,6 +47,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .icon { display: flex; flex-direction: column; align-items: center; gap: 6px; width: calc(var(--cell) - 8px); padding: 6px 2px; border: 0; background: none; border-radius: 12px; cursor: pointer; }
 .icon:hover .tile { transform: translateY(-2px); }
 .tile { position: relative; width: calc(var(--cell) * .56); height: calc(var(--cell) * .56); border-radius: 22%; display: grid; place-items: center; overflow: hidden; background: var(--surface); border: 1px solid var(--line); transition: transform .15s; font-weight: 700; font-size: calc(var(--cell) * .22); }
+.icon.missing .tile { border-style: dashed; color: var(--ink-soft); background: transparent; }
+.icon.missing .label { color: var(--ink-soft); }
 .tile img { width: 58%; height: 58%; object-fit: contain; }
 .tile.folder { grid-template-columns: repeat(2, 1fr); gap: 3px; padding: 6px; background: var(--raise); }
 .tile.folder > span { width: 100%; aspect-ratio: 1; border-radius: 26%; background: var(--surface); display: grid; place-items: center; overflow: hidden; font-size: calc(var(--cell) * .08); }
@@ -102,7 +106,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .dialog { width: min(420px, 100%); border-radius: 16px; background: var(--surface); border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 12px; animation: pop .2s; }
 .dialog h2 { margin: 0; font-size: 16px; }
-.dialog p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+.dialog p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); white-space: pre-line; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-soft); }
 .field input, .field select { height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); padding: 0 10px; color: var(--ink); font: inherit; font-size: 14px; }
 .field small { color: var(--ink-soft); }
@@ -112,7 +116,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .swatch { width: 48px; height: 36px; border-radius: 8px; border: 2px solid var(--line); cursor: pointer; }
 .swatch[aria-pressed="true"] { border-color: #fff; }
 .swatch-pick { width: auto; padding: 0 12px; background: var(--raise); font-size: 12px; }
-.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sync-line { color: var(--ink-soft); font-size: 12px; line-height: 1.6; margin-top: -6px; }
+.before-field { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-soft); }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn { height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); cursor: pointer; }
 .btn.primary { background: var(--accent); color: #0d1430; border-color: transparent; font-weight: 700; }

@@ -1,8 +1,12 @@
-import { store, loadStore, saveNow, placeOn } from './js/store.js';
-import { loadMarks, mark, findByUrl, saveFolder, createMark, descendants } from './js/marks.js';
+import { change, current, listen, setWallpaperData } from './js/writer.js';
+import { newKey } from './js/state.js';
+import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark, descendants } from './js/marks.js';
 
 const MENU_MARK = 'tabaq-mark';
 const MENU_PAGE = 'tabaq-page';
+
+listen();
+current();
 
 browser.menus.removeAll().then(() => {
     browser.menus.create({ id: MENU_MARK, title: 'TAB Aq のデスクトップに置く', contexts: ['bookmark'] });
@@ -17,23 +21,22 @@ browser.menus.onShown.addListener(async info => {
     browser.menus.refresh();
 });
 
-export async function placeRef(ref, desk) {
-    await loadStore();
-    const r = placeOn(desk || 0, ref);
-    if (r.placed) await saveNow();
-    return r;
+async function placeRef(ref, desk) {
+    const r = await change({ t: 'place', desk: desk || 0, ref, k: newKey('i') });
+    return r.result;
 }
 
-export async function refForPage(url, title) {
+async function ensureMarkForPage(url, title) {
     await loadMarks();
     const have = findByUrl(url);
     if (have) return have.id;
-    await loadStore();
-    const folder = await saveFolder(store.settings.saveTo);
+    const { settings } = await current();
+    const folder = await ensureSaveFolder(settings.saveTo);
+    if (folder !== settings.saveTo) await change({ t: 'set', values: { saveTo: folder } });
     return createMark(folder, title || url, url);
 }
 
-async function signal(r, tabId) {
+async function showBadge(r, tabId) {
     const text = r.full ? '!' : '✓';
     const opt = tabId ? { text, tabId } : { text };
     await browser.action.setBadgeText(opt);
@@ -43,25 +46,24 @@ async function signal(r, tabId) {
 browser.menus.onClicked.addListener(async (info, tab) => {
     const tabId = tab && tab.id >= 0 ? tab.id : undefined;
     if (info.menuItemId === MENU_MARK && info.bookmarkId) {
-        signal(await placeRef(info.bookmarkId, 0), tabId);
+        showBadge(await placeRef(info.bookmarkId, 0), tabId);
     } else if (info.menuItemId === MENU_PAGE) {
         const url = info.linkUrl || info.pageUrl;
         if (!/^https?:/.test(url)) return;
         const title = info.linkUrl ? (info.linkText || url) : (tab && tab.title);
-        signal(await placeRef(await refForPage(url, title), 0), tabId);
+        showBadge(await placeRef(await ensureMarkForPage(url, title), 0), tabId);
     }
 });
 
 browser.bookmarks.onCreated.addListener(async (id, node) => {
     if (!node.url) return;
-    await loadStore();
-    if (!store.settings.autoStar || !(await browser.permissions.contains({ permissions: ['tabs'] }))) return;
+    const { settings } = await current();
+    if (!settings.autoStar || !(await browser.permissions.contains({ permissions: ['tabs'] }))) return;
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || tab.url !== node.url) return;
     await new Promise(r => setTimeout(r, 1500));
-    await loadStore();
-    if (store.layout.desktops.some(d => d.items.some(o => o.ref === id))) return;
-    signal(await placeRef(id, 0), tab.id);
+    const r = await placeRef(id, 0);
+    if (!r.have) showBadge(r, tab.id);
 });
 
 const marksReady = loadMarks();
@@ -79,20 +81,12 @@ browser.bookmarks.onRemoved.addListener(async (id, info) => {
     for (const ref of [...gone]) {
         try { await browser.bookmarks.get(ref); gone.delete(ref); } catch {}
     }
-    if (!gone.size) return;
-    await loadStore();
-    let changed = false;
-    for (const d of store.layout.desktops) {
-        const before = d.items.length;
-        d.items = d.items.filter(o => !o.ref || !gone.has(o.ref));
-        if (d.items.length !== before) changed = true;
-    }
-    if (changed) await saveNow();
+    if (gone.size) await change({ t: 'drop', refs: [...gone] });
 });
 
-browser.runtime.onMessage.addListener(async msg => {
-    if (msg && msg.type === 'place-page') {
-        const ref = await refForPage(msg.url, msg.title);
-        return placeRef(ref, msg.desk);
-    }
+browser.runtime.onMessage.addListener(msg => {
+    if (!msg) return;
+    if (msg.type === 'tabaq-op') return change(msg.op);
+    if (msg.type === 'tabaq-wallpaper') return setWallpaperData(msg.dataUrl).then(() => true);
+    if (msg.type === 'place-page') return ensureMarkForPage(msg.url, msg.title).then(ref => placeRef(ref, msg.desk));
 });

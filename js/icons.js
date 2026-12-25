@@ -5,6 +5,12 @@ import { fillFavicon } from './favicon.js';
 export function iconNode(id) {
     const m = mark(id);
     const b = button('icon');
+    if (!m) {
+        b.classList.add('missing');
+        b.append(el('span', 'tile', '?'), el('span', 'label', '見つからない'));
+        b.title = 'この Firefox のブックマークに見つかりません。消したか、ほかの Firefox からまだ届いていないかもしれません。メニューから外せます';
+        return b;
+    }
     const tile = el('span', 'tile' + (m.folder ? ' folder' : ''));
     if (m.folder) {
         for (const k of childrenOf(id).slice(0, 4)) {
