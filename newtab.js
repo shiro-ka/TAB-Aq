@@ -1,4 +1,4 @@
-import { store, view, loadStore, change, desktops, currentItems, currentDeskId, showDesktop, newKey, onOutsideChange, onSyncState } from './js/store.js';
+import { store, view, loadStore, change, desktops, currentItems, showDesktop, newKey, onOutsideChange, onSyncState } from './js/store.js';
 import { size, fits as fitsIn, growth, COLS, ROWS } from './js/state.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
@@ -7,7 +7,8 @@ import { markButton } from './js/mark-button.js';
 import { widgetNode, WIDGETS } from './js/widgets.js';
 import { openFolder } from './js/folder.js';
 import { openDrawer, renderDrawer } from './js/drawer.js';
-import { openSettings, applyLook, syncLine } from './js/settings.js';
+import { openSettings, syncLine } from './js/settings.js';
+import { applyLook } from './js/look.js';
 import { place, placeWidget, resize, unplace, newBookmark, quickAdd, askLink, addLinkWidget, openUrl, openHow, markEntries } from './js/actions.js';
 
 const axes = () => growth(store.settings);

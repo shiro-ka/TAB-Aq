@@ -99,6 +99,37 @@ export function choiceBox({ title, message, choices }) {
     });
 }
 
+export function selectInput(options, value) {
+    const select = el('select');
+    for (const opt of options) {
+        const option = el('option', null, opt.label);
+        option.value = opt.value;
+        option.selected = String(opt.value) === String(value);
+        select.append(option);
+    }
+    return select;
+}
+
+export function checkField(label, checked, onChange) {
+    const row = el('label', 'check', label);
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    row.append(input);
+    if (onChange) input.addEventListener('change', () => onChange(input.checked));
+    row.input = input;
+    return row;
+}
+
+export function selectField(label, options, value, onChange) {
+    const field = el('label', 'field', label);
+    const select = selectInput(options, value);
+    field.append(select);
+    select.addEventListener('change', () => onChange(select.value));
+    field.select = select;
+    return field;
+}
+
 export function formBox({ title, fields, ok }) {
     return new Promise(resolve => {
         const box = el('form', 'dialog');
@@ -109,13 +140,7 @@ export function formBox({ title, fields, ok }) {
             const label = el('label', 'field', f.label);
             let input;
             if (f.options) {
-                input = el('select');
-                for (const opt of f.options) {
-                    const option = el('option', null, opt.label);
-                    option.value = opt.value;
-                    if (opt.value === f.value) option.selected = true;
-                    input.append(option);
-                }
+                input = selectInput(f.options, f.value);
             } else {
                 input = el('input');
                 input.type = 'text';

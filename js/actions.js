@@ -88,7 +88,7 @@ export async function changeUrl(id) {
     try { await changeMarkUrl(id, got.url); } catch { toast('URL を変えられませんでした'); }
 }
 
-function folderOptions() {
+export function folderOptions() {
     return folders().map(f => ({ value: f.id, label: folderLabel(f.id) })).sort((a, b) => a.label.localeCompare(b.label, 'ja'));
 }
 

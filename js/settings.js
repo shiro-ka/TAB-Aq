@@ -1,8 +1,10 @@
-import { el, button, overlay, toast, confirmBox, choiceBox } from './ui.js';
+import { el, button, overlay, toast, confirmBox, choiceBox, checkField, selectField } from './ui.js';
+import { applyLook } from './look.js';
+import { folderOptions } from './actions.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, change, ask, setWallpaper, showDesktop, onSyncState, onOutsideChange, newKey } from './store.js';
 import { WALLS, CELLS, CELL_LABELS, GROWTH } from './state.js';
-import { folders, folderLabel, findSaveFolder } from './marks.js';
+import { findSaveFolder } from './marks.js';
 import { forgetIcons } from './favicon.js';
 
 const set = values => change({ t: 'set', values }).done.catch(() => toast('設定を保存できませんでした'));
@@ -37,19 +39,7 @@ async function turnSyncOn() {
     return r;
 }
 
-export function applyLook() {
-    const root = document.documentElement;
-    const wall = WALLS.find(w => w.key === store.settings.wall);
-    const image = store.settings.wall === 'image' && store.wallpaper;
-    root.style.setProperty('--wall', image ? `url("${store.wallpaper}")` : (wall || WALLS[0]).color);
-    document.body.classList.toggle('light', !image && !!wall?.light);
-    document.body.classList.toggle('image', !!image);
-    const font = store.settings.font.trim();
-    if (font) root.style.setProperty('--font', `"${font.replace(/"/g, '')}", sans-serif`);
-    else root.style.removeProperty('--font');
-}
-
-export function fontAvailable(name) {
+function fontAvailable(name) {
     const probe = 'abcdefghijklmnopqrstuvwxyz0123456789あいうえお漢字';
     const c = document.createElement('canvas').getContext('2d');
     const width = family => { c.font = `32px ${family}`; return c.measureText(probe).width; };
@@ -72,41 +62,21 @@ export async function openSettings() {
     box.setAttribute('role', 'dialog');
     box.append(el('h2', null, '設定'));
 
-    const multi = el('label', 'check', '複数のデスクトップを使う');
-    const multiBox = el('input');
-    multiBox.type = 'checkbox';
-    multiBox.checked = s.multi;
-    multi.append(multiBox);
-    multiBox.addEventListener('change', () => {
-        const on = multiBox.checked;
+    const multi = checkField('複数のデスクトップを使う', s.multi, on => {
         change({ t: 'set', values: { multi: on }, desk: newKey('d') }).done.catch(() => toast('設定を保存できませんでした'));
         if (!on) showDesktop(0);
         toast(on ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : 'デスクトップ 1 だけを出します（ほかのデスクトップは残っています）');
     });
 
-    const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
-    const starBox = el('input');
-    starBox.type = 'checkbox';
-    starBox.checked = s.autoStar;
-    star.append(starBox);
-    starBox.addEventListener('change', () => set({ autoStar: starBox.checked }));
-
-    const learn = el('label', 'check', '開いたサイトのアイコンを覚える（TAB Aq に置いたサイトだけ）');
-    const learnBox = el('input');
-    learnBox.type = 'checkbox';
-    learnBox.checked = s.learnIcons;
-    learn.append(learnBox);
-    learnBox.addEventListener('change', () => set({ learnIcons: learnBox.checked }));
+    const star = checkField('Firefox の星ボタンで作ったブックマークを自動で置く', s.autoStar, on => set({ autoStar: on }));
+    const learn = checkField('開いたサイトのアイコンを覚える（TAB Aq に置いたサイトだけ）', s.learnIcons, on => set({ learnIcons: on }));
     const forget = el('div', 'btn-row');
     forget.append(button('btn', '覚えたアイコンを消す', async () => {
         try { await forgetIcons(); toast('覚えたアイコンを消しました'); } catch { toast('消せませんでした'); }
     }));
 
-    const sync = el('label', 'check', 'Firefox アカウントで並びと設定を同期する');
-    const syncBox = el('input');
-    syncBox.type = 'checkbox';
-    syncBox.checked = s.sync;
-    sync.append(syncBox);
+    const sync = checkField('Firefox アカウントで並びと設定を同期する', s.sync);
+    const syncBox = sync.input;
     const syncNote = el('small', 'sync-line');
     const showSync = () => { syncNote.textContent = syncLine(); syncNote.hidden = !syncNote.textContent; };
     showSync();
@@ -173,48 +143,16 @@ export async function openSettings() {
     showBefore();
     const offBefore = onOutsideChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); });
 
-    const saveField = el('label', 'field', 'TAB Aq で作ったブックマークの既定の保存先');
-    const saveSel = el('select');
     const current = findSaveFolder(s.saveTo);
-    if (!current) {
-        const o = el('option', null, 'その他のブックマーク › TABaq（最初に保存するときに作ります）');
-        o.value = '';
-        o.selected = true;
-        saveSel.append(o);
-    }
-    for (const f of folders().map(f => ({ id: f.id, label: folderLabel(f.id) })).sort((a, b) => a.label.localeCompare(b.label, 'ja'))) {
-        const o = el('option', null, f.label);
-        o.value = f.id;
-        if (f.id === current) o.selected = true;
-        saveSel.append(o);
-    }
-    saveSel.addEventListener('change', () => set({ saveTo: saveSel.value || null }));
-    saveField.append(saveSel);
+    const saveOptions = [...(current ? [] : [{ value: '', label: 'その他のブックマーク › TABaq（最初に保存するときに作ります）' }]), ...folderOptions()];
+    const saveField = selectField('TAB Aq で作ったブックマークの既定の保存先', saveOptions, current || '', v => set({ saveTo: v || null }));
 
-    const gridField = el('label', 'field', '並べ方');
-    const gridSel = el('select');
-    for (const [v, { label: t }] of Object.entries(GROWTH)) {
-        const o = el('option', '', t);
-        o.value = v;
-        o.selected = s.grid === v;
-        gridSel.append(o);
-    }
-    gridField.append(gridSel);
-    const cellField = el('label', 'field', 'マスの大きさ（この Firefox だけ）');
-    const cellSel = el('select');
-    for (const [v, t] of CELLS.map((v, i) => [v, CELL_LABELS[i]])) {
-        const o = el('option', '', t);
-        o.value = v;
-        o.selected = s.cell === v;
-        cellSel.append(o);
-    }
-    cellField.append(cellSel);
+    const cellField = selectField('マスの大きさ（この Firefox だけ）', CELLS.map((v, i) => ({ value: v, label: CELL_LABELS[i] })), s.cell, v => set({ cell: Number(v) }));
     cellField.hidden = s.grid === 'fixed';
-    gridSel.addEventListener('change', () => {
-        cellField.hidden = gridSel.value === 'fixed';
-        set({ grid: gridSel.value });
+    const gridField = selectField('並べ方', Object.entries(GROWTH).map(([value, g]) => ({ value, label: g.label })), s.grid, v => {
+        cellField.hidden = v === 'fixed';
+        set({ grid: v });
     });
-    cellSel.addEventListener('change', () => set({ cell: Number(cellSel.value) }));
 
     const wallField = el('div', 'field', '壁紙');
     const swatches = el('div', 'swatches');
@@ -293,5 +231,5 @@ export async function openSettings() {
     const layer = overlay(box);
     act.append(button('btn primary', '閉じる', () => layer.remove()));
     box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
-    multiBox.focus();
+    multi.input.focus();
 }
