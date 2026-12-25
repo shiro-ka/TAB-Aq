@@ -1,7 +1,7 @@
 import { el, button, overlay, toast, confirmBox, choiceBox } from './ui.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
-import { store, change, ask, setWallpaper, setPage, onSyncState, onStoreChange, newKey } from './store.js';
-import { WALLS, CELLS } from './state.js';
+import { store, change, ask, setWallpaper, showDesktop, onSyncState, onOutsideChange, newKey } from './store.js';
+import { WALLS, CELLS, CELL_LABELS, GROWTH } from './state.js';
 import { folders, folderLabel, findSaveFolder } from './marks.js';
 import { forgetIcons } from './favicon.js';
 
@@ -80,7 +80,7 @@ export async function openSettings() {
     multiBox.addEventListener('change', () => {
         const on = multiBox.checked;
         change({ t: 'set', values: { multi: on }, desk: newKey('d') }).done.catch(() => toast('設定を保存できませんでした'));
-        if (!on) setPage(0);
+        if (!on) showDesktop(0);
         toast(on ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : 'デスクトップ 1 だけを出します（ほかのデスクトップは残っています）');
     });
 
@@ -171,7 +171,7 @@ export async function openSettings() {
     };
     showPre();
     showBefore();
-    const offBefore = onStoreChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); });
+    const offBefore = onOutsideChange(() => { if (!box.isConnected) return offBefore(); showBefore(); showPre(); });
 
     const saveField = el('label', 'field', 'TAB Aq で作ったブックマークの既定の保存先');
     const saveSel = el('select');
@@ -193,7 +193,7 @@ export async function openSettings() {
 
     const gridField = el('label', 'field', '並べ方');
     const gridSel = el('select');
-    for (const [v, t] of [['fixed', '固定（10×6。窓に合わせて大きさが変わる）'], ['down', '縦に伸びる（横は 10 マス、下へいくらでも）'], ['wide', '右下に伸びる'], ['all', '全方向に伸びる']]) {
+    for (const [v, { label: t }] of Object.entries(GROWTH)) {
         const o = el('option', '', t);
         o.value = v;
         o.selected = s.grid === v;
@@ -202,7 +202,7 @@ export async function openSettings() {
     gridField.append(gridSel);
     const cellField = el('label', 'field', 'マスの大きさ（この Firefox だけ）');
     const cellSel = el('select');
-    for (const [v, t] of CELLS.map((v, i) => [v, ['小', '中', '大'][i]])) {
+    for (const [v, t] of CELLS.map((v, i) => [v, CELL_LABELS[i]])) {
         const o = el('option', '', t);
         o.value = v;
         o.selected = s.cell === v;
@@ -218,14 +218,14 @@ export async function openSettings() {
 
     const wallField = el('div', 'field', '壁紙');
     const swatches = el('div', 'swatches');
-    const mark = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === store.settings.wall)));
+    const showPicked = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === store.settings.wall)));
     for (const w of WALLS) {
         const b = button('swatch');
         b.dataset.key = w.key;
         b.style.background = w.color;
         b.setAttribute('aria-label', w.label);
         b.title = w.label;
-        b.addEventListener('click', () => { set({ wall: w.key }); applyLook(); mark(); });
+        b.addEventListener('click', () => { set({ wall: w.key }); applyLook(); showPicked(); });
         swatches.append(b);
     }
     const file = el('input');
@@ -240,14 +240,14 @@ export async function openSettings() {
         try {
             await setWallpaper(await readImage(f));
             await change({ t: 'set', values: { wall: 'image' } }).done;
-            mark();
+            showPicked();
         } catch {
             toast('画像を読み込めませんでした');
         }
     });
     swatches.append(pick, file);
     wallField.append(swatches);
-    mark();
+    showPicked();
 
     const fontField = el('label', 'field', 'フォント（空ならブラウザの既定）');
     const fontInput = el('input');
@@ -283,15 +283,15 @@ export async function openSettings() {
         if (!ok) return;
         let r;
         try { r = await restoreBackup(data); } catch (e) { toast(e.made ? `途中で止まりました。作り直したブックマーク ${e.made} 件は残っています` : '戻せませんでした'); return; }
-        o.remove();
+        layer.remove();
         toast(`戻しました${r.made ? `（ブックマークを ${r.made} 件作り直しました）` : ''}${r.lost ? `。フォルダ ${r.lost} 件は見つからず外しました` : ''}${r.unsafe ? `。http(s) 以外の URL や画像でない壁紙 ${r.unsafe} 件は読み込みませんでした` : ''}`);
     });
     backRow.append(button('btn', '書き出す', exportBackup), button('btn', 'ファイルから戻す…', () => backFile.click()), backFile);
     backField.append(backRow);
 
     const act = el('div', 'actions');
-    const o = overlay(box);
-    act.append(button('btn primary', '閉じる', () => o.remove()));
+    const layer = overlay(box);
+    act.append(button('btn primary', '閉じる', () => layer.remove()));
     box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
     multiBox.focus();
 }

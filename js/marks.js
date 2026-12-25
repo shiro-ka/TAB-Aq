@@ -70,12 +70,18 @@ export function findSaveFolder(saveTo) {
     return childrenOf(OTHER).find(n => n.folder && n.title === 'TABaq')?.id || null;
 }
 
-export async function ensureSaveFolder(saveTo) {
+async function ensureSaveFolder(saveTo) {
     const found = findSaveFolder(saveTo);
     if (found) return found;
     const made = await browser.bookmarks.create({ parentId: OTHER, title: 'TABaq' });
     await loadMarks();
     return made.id;
+}
+
+export async function useSaveFolder(saveTo, remember) {
+    const folder = await ensureSaveFolder(saveTo);
+    if (folder !== saveTo) await remember(folder);
+    return folder;
 }
 
 export async function createMark(parentId, title, url) {
@@ -101,7 +107,7 @@ export async function renameMark(id, title) {
     await loadMarks();
 }
 
-export async function relinkMark(id, url) {
+export async function changeMarkUrl(id, url) {
     await browser.bookmarks.update(id, { url });
     await loadMarks();
 }

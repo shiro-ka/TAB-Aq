@@ -10,6 +10,8 @@ const KEYS = {
     pre: 'tabaq-pre-v2'
 };
 
+export const view = { cols: COLS };
+
 export const store = {
     layout: null,
     settings: null,
@@ -17,8 +19,7 @@ export const store = {
     syncState: { dirty: false, error: null },
     before: null,
     pre: null,
-    page: 0,
-    viewCols: COLS
+    desktopIndex: 0,
 };
 
 let base = null;
@@ -31,7 +32,7 @@ const DRAFT_WAIT = 400;
 const DRAFT_MAX = 1500;
 
 const listeners = new Set();
-export function onStoreChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export function onOutsideChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const syncListeners = new Set();
 export function onSyncState(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); }
 function notify() { for (const fn of listeners) fn(); }
@@ -42,7 +43,7 @@ function rebuild() {
     for (const [k, data] of drafts) apply(view, { t: 'data', k, data });
     store.layout = view.layout;
     store.settings = view.settings;
-    if (store.page >= shownDesktops(store).length) store.page = 0;
+    if (store.desktopIndex >= shownDesktops(store).length) store.desktopIndex = 0;
 }
 
 function takeBase(layout, settings, rev) {
@@ -112,9 +113,9 @@ export function flushDrafts() {
     for (const [k, data] of all) change({ t: 'data', k, data });
 }
 
-export function setPage(i) {
+export function showDesktop(i) {
     const n = shownDesktops(store).length;
-    store.page = Math.max(0, Math.min(i, n - 1));
+    store.desktopIndex = Math.max(0, Math.min(i, n - 1));
     notify();
 }
 
@@ -126,12 +127,12 @@ export function desktops() { return shownDesktops(store); }
 
 export function currentItems() {
     const d = desktops();
-    return d[Math.min(store.page, d.length - 1)].items;
+    return d[Math.min(store.desktopIndex, d.length - 1)].items;
 }
 
 export function currentDeskId() {
     const d = desktops();
-    return d[Math.min(store.page, d.length - 1)].id;
+    return d[Math.min(store.desktopIndex, d.length - 1)].id;
 }
 
 export { newKey };

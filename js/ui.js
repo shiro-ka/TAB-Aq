@@ -46,23 +46,23 @@ addEventListener('pointerdown', e => { if (!e.target.closest('.menu')) closeMenu
 addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (document.querySelector('.menu')) { closeMenu(); return; }
-    const o = [...document.querySelectorAll('.overlay')].pop();
-    if (o) { dismiss(o); return; }
+    const layer = [...document.querySelectorAll('.overlay')].pop();
+    if (layer) { dismiss(layer); return; }
     document.querySelector('.drawer')?.classList.remove('open');
 });
 
-function dismiss(o) {
-    o.remove();
-    o.onDismiss?.();
+function dismiss(layer) {
+    layer.remove();
+    layer.onDismiss?.();
 }
 
 export function overlay(content, onDismiss) {
-    const o = el('div', 'overlay');
-    o.onDismiss = onDismiss;
-    o.addEventListener('pointerdown', e => { if (e.target === o) dismiss(o); });
-    o.append(content);
-    document.body.append(o);
-    return o;
+    const layer = el('div', 'overlay');
+    layer.onDismiss = onDismiss;
+    layer.addEventListener('pointerdown', e => { if (e.target === layer) dismiss(layer); });
+    layer.append(content);
+    document.body.append(layer);
+    return layer;
 }
 
 export function closeOverlays() { document.querySelectorAll('.overlay').forEach(dismiss); }
@@ -74,8 +74,8 @@ export function confirmBox({ title, message, ok, error }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions');
-        const o = overlay(box, () => resolve(false));
-        const done = v => { o.remove(); resolve(v); };
+        const layer = overlay(box, () => resolve(false));
+        const done = v => { layer.remove(); resolve(v); };
         const no = button('btn', 'やめる', () => done(false));
         act.append(no, button('btn ' + (error ? 'error' : 'primary'), ok, () => done(true)));
         box.append(act);
@@ -90,8 +90,8 @@ export function choiceBox({ title, message, choices }) {
         box.append(el('h2', null, title));
         if (message) box.append(el('p', null, message));
         const act = el('div', 'actions choices');
-        const o = overlay(box, () => resolve(null));
-        const done = v => { o.remove(); resolve(v); };
+        const layer = overlay(box, () => resolve(null));
+        const done = v => { layer.remove(); resolve(v); };
         const buttons = choices.map(c => button('btn ' + (c.cls || ''), c.label, () => done(c.value)));
         act.append(...buttons);
         box.append(act);
@@ -111,10 +111,10 @@ export function formBox({ title, fields, ok }) {
             if (f.options) {
                 input = el('select');
                 for (const opt of f.options) {
-                    const o = el('option', null, opt.label);
-                    o.value = opt.value;
-                    if (opt.value === f.value) o.selected = true;
-                    input.append(o);
+                    const option = el('option', null, opt.label);
+                    option.value = opt.value;
+                    if (opt.value === f.value) option.selected = true;
+                    input.append(option);
                 }
             } else {
                 input = el('input');
@@ -129,8 +129,8 @@ export function formBox({ title, fields, ok }) {
             box.append(label);
         }
         const act = el('div', 'actions');
-        const o = overlay(box, () => resolve(null));
-        act.append(button('btn', 'やめる', () => { o.remove(); resolve(null); }));
+        const layer = overlay(box, () => resolve(null));
+        act.append(button('btn', 'やめる', () => { layer.remove(); resolve(null); }));
         const go = el('button', 'btn primary', ok);
         go.type = 'submit';
         act.append(go);
@@ -139,7 +139,7 @@ export function formBox({ title, fields, ok }) {
             e.preventDefault();
             const out = {};
             for (const [k, v] of Object.entries(inputs)) out[k] = v.value.trim();
-            o.remove();
+            layer.remove();
             resolve(out);
         });
         (Object.values(inputs).find(i => !i.value) || Object.values(inputs)[0])?.focus();

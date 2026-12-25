@@ -1,12 +1,12 @@
-import { store, change, currentDeskId, newKey, setPage } from './store.js';
+import { store, view, change, currentDeskId, newKey } from './store.js';
 import { WIDGETS, hostOf, isWebUrl } from './state.js';
-import { mark, pathOf, folders, folderLabel, ensureSaveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants, isFixed, countInside } from './marks.js';
+import { mark, pathOf, folders, folderLabel, useSaveFolder, createMark, findByUrl, removeMark, renameMark, changeMarkUrl, descendants, isFixed, countInside } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
 
 export function flash(k) {
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     requestAnimationFrame(() => {
-        const n = document.querySelector(`.page.current [data-k="${k}"] > *`);
+        const n = document.querySelector(`.desktop.current [data-k="${k}"] > *`);
         n?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 400 });
     });
 }
@@ -16,7 +16,7 @@ function failed() { toast('保存できませんでした。もう一度試し�
 export function place(ref, at, saved) {
     const m = mark(ref);
     if (!m) return null;
-    const { now, done } = change({ t: 'place', desk: currentDeskId(), ref, k: newKey('i'), at, cols: store.viewCols });
+    const { now, done } = change({ t: 'place', desk: currentDeskId(), ref, k: newKey('i'), at, cols: view.cols });
     done.catch(failed);
     const head = saved ? `「${saved}」に保存しました。` : '';
     if (now.have) { toast(`${head}「${m.title}」はこのデスクトップにもう置いてあります`); flash(now.have); }
@@ -27,7 +27,7 @@ export function place(ref, at, saved) {
 
 export function placeWidget(kind, data, at) {
     const def = WIDGETS[kind];
-    const { now, done } = change({ t: 'widget', desk: currentDeskId(), widget: kind, data, k: newKey('w'), at, cols: store.viewCols });
+    const { now, done } = change({ t: 'widget', desk: currentDeskId(), widget: kind, data, k: newKey('w'), at, cols: view.cols });
     done.catch(failed);
     if (now.full) toast(`${def.label}のウィジェットの入る空きがありません`);
     else if (now.placed) flash(now.placed);
@@ -79,23 +79,21 @@ export async function rename(id) {
     try { await renameMark(id, got.title); } catch { toast('名前を変えられませんでした'); }
 }
 
-export async function relink(id) {
+export async function changeUrl(id) {
     const m = mark(id);
     if (!m) return;
     const got = await formBox({ title: 'URL を変える', ok: '変える', fields: [{ name: 'url', label: 'URL', value: m.url }] });
     if (!got) return;
     if (!isWebUrl(got.url)) { toast('URL は http:// か https:// から入れてください'); return; }
-    try { await relinkMark(id, got.url); } catch { toast('URL を変えられませんでした'); }
+    try { await changeMarkUrl(id, got.url); } catch { toast('URL を変えられませんでした'); }
 }
 
 function folderOptions() {
     return folders().map(f => ({ value: f.id, label: folderLabel(f.id) })).sort((a, b) => a.label.localeCompare(b.label, 'ja'));
 }
 
-async function saveFolder() {
-    const saveTo = await ensureSaveFolder(store.settings.saveTo);
-    if (store.settings.saveTo !== saveTo) change({ t: 'set', values: { saveTo } });
-    return saveTo;
+function saveFolder() {
+    return useSaveFolder(store.settings.saveTo, saveTo => { change({ t: 'set', values: { saveTo } }); });
 }
 
 export async function newBookmark(url, at) {
@@ -128,7 +126,7 @@ export async function quickAdd(url, at, title) {
     place(id, at, folderLabel(saveTo));
 }
 
-export async function editLink(it) {
+export async function askLink(it) {
     const got = await formBox({
         title: it.data?.url ? 'リンクを変える' : '新しいリンクのウィジェット',
         ok: it.data?.url ? '変える' : '置く',
@@ -143,7 +141,7 @@ export async function editLink(it) {
 }
 
 export async function addLinkWidget(at) {
-    const data = await editLink({});
+    const data = await askLink({});
     if (data) placeWidget('link', data, at);
 }
 
@@ -157,4 +155,20 @@ export function openUrl(url, how) {
     Promise.resolve(p).catch(() => toast('開けませんでした'));
 }
 
-export function goPage(i) { setPage(i); }
+
+export function openHow(e) {
+    if (e.button === 1) return 'back';
+    return e.ctrlKey || e.metaKey ? 'tab' : null;
+}
+
+export function markEntries(id, openFolder, extra) {
+    const m = mark(id);
+    const entries = [];
+    if (m.folder) entries.push({ label: '開く', run: openFolder });
+    else entries.push({ label: '開く', run: () => openUrl(m.url) }, { label: '新しいタブで開く', run: () => openUrl(m.url, 'tab') }, { label: '新しいウィンドウで開く', run: () => openUrl(m.url, 'window') });
+    if (!isFixed(id)) entries.push('-', { label: '名前を変える…', run: () => rename(id) });
+    if (!m.folder) entries.push({ label: 'URL を変える…', run: () => changeUrl(id) });
+    entries.push('-', ...extra);
+    if (!isFixed(id)) entries.push({ label: 'ブックマークを削除…', error: true, run: () => deleteMark(id) });
+    return entries;
+}

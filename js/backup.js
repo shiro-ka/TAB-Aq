@@ -1,6 +1,6 @@
-import { store, change, setWallpaper, setPage } from './store.js';
+import { store, change, setWallpaper, showDesktop } from './store.js';
 import { sharedSettings, isWebUrl, cleanWallpaper } from './state.js';
-import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark } from './marks.js';
+import { loadMarks, mark, findByUrl, useSaveFolder, createMark } from './marks.js';
 
 export function exportBackup(from = { layout: store.layout, settings: store.settings, wallpaper: store.wallpaper }, name = 'tabaq') {
     const layout = from.layout && Array.isArray(from.layout.desktops) ? from.layout : { desktops: [] };
@@ -39,7 +39,7 @@ export async function restoreBackup(data) {
             const have = findByUrl(m.url);
             if (have) it.ref = have.id;
             else {
-                folder ||= await ensureSaveFolder(store.settings.saveTo);
+                folder ||= await useSaveFolder(store.settings.saveTo, saveTo => { change({ t: 'set', values: { saveTo } }); });
                 it.ref = await createMark(folder, m.title || m.url, m.url);
                 made++;
             }
@@ -51,9 +51,8 @@ export async function restoreBackup(data) {
         e.made = made;
         throw e;
     }
-    if (folder && folder !== store.settings.saveTo) change({ t: 'set', values: { saveTo: folder } });
     await change({ t: 'replace', layout, settings: data.settings || {}, why: 'バックアップから戻す前' }).done;
-    setPage(0);
+    showDesktop(0);
     const wall = data.wallpaper ? cleanWallpaper(data.wallpaper) : null;
     if (data.wallpaper && !wall) unsafe++;
     else await setWallpaper(wall);

@@ -1,6 +1,6 @@
 import { change, current, listen, setWallpaperData } from './js/writer.js';
 import { newKey } from './js/state.js';
-import { loadMarks, mark, findByUrl, ensureSaveFolder, createMark, descendants } from './js/marks.js';
+import { loadMarks, mark, findByUrl, useSaveFolder, createMark, descendants } from './js/marks.js';
 import { learnIcon } from './js/favicon.js';
 
 const MENU_MARK = 'tabaq-mark';
@@ -32,8 +32,7 @@ async function ensureMarkForPage(url, title) {
     const have = findByUrl(url);
     if (have) return have.id;
     const { settings } = await current();
-    const folder = await ensureSaveFolder(settings.saveTo);
-    if (folder !== settings.saveTo) await change({ t: 'set', values: { saveTo: folder } });
+    const folder = await useSaveFolder(settings.saveTo, saveTo => change({ t: 'set', values: { saveTo } }));
     return createMark(folder, title || url, url);
 }
 

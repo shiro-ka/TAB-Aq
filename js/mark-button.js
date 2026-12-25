@@ -2,9 +2,9 @@ import { el, button } from './ui.js';
 import { mark, childrenOf, pathOf } from './marks.js';
 import { fillFavicon } from './favicon.js';
 
-export function iconNode(id) {
+export function markButton(id) {
     const m = mark(id);
-    const b = button('icon');
+    const b = button('mark');
     if (!m) {
         b.classList.add('missing');
         b.append(el('span', 'tile', '?'), el('span', 'label', '見つからない'));

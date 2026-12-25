@@ -1,4 +1,4 @@
-import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, LOCAL_ONLY } from './state.js';
+import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, withLocal } from './state.js';
 
 export const KEYS = {
     layout: 'tabaq-layout',
@@ -208,7 +208,7 @@ async function readRemote() {
 }
 
 function remoteState(remote) {
-    const settings = cleanSettings({ ...sharedSettings(remote.settings), ...Object.fromEntries(LOCAL_ONLY.map(k => [k, state.settings[k]])) }, state.settings);
+    const settings = withLocal(remote.settings, state.settings);
     return { layout: cleanLayout(remote.layout, settings), settings };
 }
 
@@ -305,8 +305,7 @@ async function restoreBefore() {
     const got = await browser.storage.local.get(KEYS.before);
     const b = got[KEYS.before];
     if (!b) return { none: true };
-    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, state.settings[k]]));
-    const settings = cleanSettings({ ...sharedSettings(b.settings || {}), ...keep }, state.settings);
+    const settings = withLocal(b.settings, state.settings);
     const extra = snapshot('戻す前', state.layout, state.settings);
     state = { layout: cleanLayout(b.layout, settings), settings };
     await commit(extra);
@@ -318,8 +317,7 @@ async function restorePre() {
     const got = await browser.storage.local.get(KEYS.pre);
     const p = got[KEYS.pre];
     if (!p?.layout) return { none: true };
-    const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, state.settings[k]]));
-    const settings = cleanSettings({ ...sharedSettings(p.settings || {}), ...keep }, state.settings);
+    const settings = withLocal(p.settings, state.settings);
     const extra = snapshot('更新前の並びに戻す前', state.layout, state.settings);
     state = { layout: cleanLayout(p.layout, settings), settings };
     await commit(extra);

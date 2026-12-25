@@ -4,12 +4,13 @@ export const COLS = 10;
 export const ROWS = 6;
 
 export const GROWTH = {
-    fixed: { x: 'stop', y: 'stop' },
-    down: { x: 'stop', y: 'end' },
-    wide: { x: 'end', y: 'end' },
-    all: { x: 'both', y: 'both' }
+    fixed: { x: 'stop', y: 'stop', label: `固定（${COLS}×${ROWS}。窓に合わせて大きさが変わる）` },
+    down: { x: 'stop', y: 'end', label: `縦に伸びる（横は ${COLS} マス、下へいくらでも）` },
+    wide: { x: 'end', y: 'end', label: '右下に伸びる' },
+    all: { x: 'both', y: 'both', label: '全方向に伸びる' }
 };
 export const CELLS = [72, 96, 120];
+export const CELL_LABELS = ['小', '中', '大'];
 
 export const WALLS = [
     { key: 'navy', label: '紺', color: '#1b2230', light: false },
@@ -20,7 +21,7 @@ export const WALLS = [
 export const WIDGETS = {
     clock: { label: '時計', w: 3, h: 2, sizes: [[2, 1], [3, 2], [4, 2]] },
     memo: { label: 'メモ', w: 4, h: 2, sizes: [[2, 2], [4, 2], [4, 3], [6, 4]] },
-    link: { label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]] }
+    link: { label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]], url: d => d?.url }
 };
 
 export function newKey(prefix) {
@@ -43,6 +44,10 @@ export function firstLayout() {
 
 export function firstSettings() {
     return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
+}
+
+export function withLocal(incoming, current) {
+    return cleanSettings({ ...sharedSettings(incoming || {}), ...Object.fromEntries(LOCAL_ONLY.map(k => [k, current[k]])) }, current);
 }
 
 export function sharedSettings(settings) {
@@ -285,8 +290,7 @@ export function apply(state, op) {
             return { index: layout.desktops.findIndex(d => d.id === op.id) };
         }
         case 'replace': {
-            const keep = Object.fromEntries(LOCAL_ONLY.map(k => [k, settings[k]]));
-            state.settings = cleanSettings({ ...sharedSettings(op.settings || {}), ...keep }, settings);
+            state.settings = withLocal(op.settings, settings);
             state.layout = cleanLayout(op.layout, state.settings);
             return { replaced: true };
         }
