@@ -1,5 +1,5 @@
 import { store, change, currentDeskId, newKey, setPage } from './store.js';
-import { WIDGETS } from './state.js';
+import { WIDGETS, hostOf, isWebUrl } from './state.js';
 import { mark, pathOf, folders, folderLabel, ensureSaveFolder, createMark, findByUrl, removeMark, renameMark, relinkMark, descendants, isFixed, countInside } from './marks.js';
 import { toast, confirmBox, formBox, closeOverlays } from './ui.js';
 
@@ -59,7 +59,7 @@ export async function deleteMark(id) {
         title: `「${m.title}」をブックマークから削除します`,
         message: (m.folder ? (inside ? `フォルダの中のブックマーク ${inside} 件もまとめて削除します。` : '中は空です。') : '') + `Firefox のブックマーク（${pathOf(id) || 'いちばん上'}）から消えます。` + (placed ? 'デスクトップに置いてあるアイコンも消えます。' : ''),
         ok: '削除する',
-        danger: true
+        error: true
     });
     if (!ok) return;
     const gone = descendants(id);
@@ -84,7 +84,7 @@ export async function relink(id) {
     if (!m) return;
     const got = await formBox({ title: 'URL を変える', ok: '変える', fields: [{ name: 'url', label: 'URL', value: m.url }] });
     if (!got) return;
-    if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return; }
+    if (!isWebUrl(got.url)) { toast('URL は http:// か https:// から入れてください'); return; }
     try { await relinkMark(id, got.url); } catch { toast('URL を変えられませんでした'); }
 }
 
@@ -110,15 +110,11 @@ export async function newBookmark(url, at) {
         ]
     });
     if (!got) return;
-    if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return; }
+    if (!isWebUrl(got.url)) { toast('URL は http:// か https:// から入れてください'); return; }
     const title = got.title || hostOf(got.url);
     let id;
     try { id = await createMark(got.folder, title, got.url); } catch { toast('ブックマークを作れませんでした'); return; }
     place(id, at, folderLabel(got.folder));
-}
-
-function hostOf(url) {
-    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
 }
 
 export async function quickAdd(url, at, title) {
@@ -142,7 +138,7 @@ export async function editLink(it) {
         ]
     });
     if (!got) return null;
-    if (!/^https?:\/\//.test(got.url)) { toast('URL は https:// から入れてください'); return null; }
+    if (!isWebUrl(got.url)) { toast('URL は http:// か https:// から入れてください'); return null; }
     return { title: got.title || hostOf(got.url), url: got.url };
 }
 

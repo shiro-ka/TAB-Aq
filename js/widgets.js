@@ -1,7 +1,7 @@
 import { el } from './ui.js';
 import { fillFavicon } from './favicon.js';
 import { draft } from './store.js';
-import { WIDGETS } from './state.js';
+import { WIDGETS, hostOf } from './state.js';
 
 export { WIDGETS };
 
@@ -11,10 +11,6 @@ function tick(box) {
     box.querySelector('.clock-date').textContent = d.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' });
 }
 setInterval(() => document.querySelectorAll('.clock').forEach(tick), 5000);
-
-function host(url) {
-    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
-}
 
 export function widgetNode(it) {
     if (it.widget === 'clock') {
@@ -39,7 +35,7 @@ export function widgetNode(it) {
         const icon = el('span', 'thumb');
         fillFavicon(icon, it.data?.url, it.data?.title);
         const text = el('div', 'text-2');
-        text.append(el('div', 'clip', it.data?.title || host(it.data?.url)), el('div', 'clip', host(it.data?.url)));
+        text.append(el('div', 'clip', it.data?.title || hostOf(it.data?.url)), el('div', 'clip', hostOf(it.data?.url)));
         w.append(icon, text);
         w.title = it.data?.url || '';
         return w;

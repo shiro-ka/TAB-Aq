@@ -6,7 +6,7 @@
   --raise: #2a2f3a;
   --line: #3a404c;
   --accent: #8fb4ff;
-  --danger: #ff8f8f;
+  --error: #ff8f8f;
   --base: #1b2230;
   --on-wall: 255, 255, 255;
   color-scheme: dark;
@@ -21,8 +21,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--raise); cursor: pointer; }
 .btn:hover { background: var(--line); }
 .btn.primary { background: var(--accent); color: #0d1430; border-color: transparent; font-weight: 700; }
-.btn.warn { background: var(--danger); color: #2a0b0b; border-color: transparent; font-weight: 700; }
-.btn.primary:hover, .btn.warn:hover { filter: brightness(1.08); }
+.btn.error { background: var(--error); color: #2a0b0b; border-color: transparent; font-weight: 700; }
+.btn.primary:hover, .btn.error:hover { filter: brightness(1.08); }
 .btn-row, .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .actions { justify-content: flex-end; }
 

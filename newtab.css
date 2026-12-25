@@ -9,7 +9,7 @@ body { background: var(--base); overflow: hidden; user-select: none; }
 .bar .btn { background: var(--surface); }
 .bar .btn:hover { background: var(--raise); }
 .bar-sync { margin-right: auto; color: var(--ink-soft); }
-.bar-sync.error { color: var(--danger); }
+.bar-sync.error { color: var(--error); }
 .pages { flex: 1; overflow: hidden; }
 .track { display: flex; height: 100%; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .page { flex: 0 0 100%; display: flex; overflow: auto; scrollbar-width: thin; }
@@ -18,7 +18,7 @@ body { background: var(--base); overflow: hidden; user-select: none; }
 .pages[data-grid="wide"] .grid, .pages[data-grid="all"] .grid { margin: 0; }
 .grid.dropping::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(var(--on-wall), .35) 1.5px, transparent 2px); background-size: var(--cell) var(--cell); background-position: calc(var(--cell) / 2) calc(var(--cell) / 2); }
 .slot { position: absolute; border-radius: 12px; border: 2px dashed rgba(var(--on-wall), .7); pointer-events: none; }
-.slot.bad { border-color: var(--danger); }
+.slot.error { border-color: var(--error); }
 .dots { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 26px; }
 .dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(var(--on-wall), .45); cursor: pointer; }
 .dot[aria-current="true"] { width: 22px; border-radius: 4px; background: rgb(var(--on-wall)); }
@@ -74,7 +74,7 @@ body { background: var(--base); overflow: hidden; user-select: none; }
 .menu { position: fixed; z-index: 40; min-width: 210px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); animation: fade .1s; }
 .menu-item { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; font-size: 14px; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--raise); }
-.menu-item.danger { color: var(--danger); }
+.menu-item.error { color: var(--error); }
 .menu-head { padding: 6px 12px 4px; font-size: 12px; color: var(--ink-soft); max-width: 320px; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
 

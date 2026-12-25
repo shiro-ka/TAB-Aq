@@ -2,7 +2,6 @@ const OTHER = 'unfiled_____';
 
 let nodes = new Map();
 let kids = new Map();
-let loaded = false;
 const listeners = new Set();
 
 export function onMarksChange(fn) { listeners.add(fn); }
@@ -25,10 +24,8 @@ export async function loadMarks() {
     for (const list of byParent.values()) list.sort((a, b) => a.index - b.index);
     nodes = next;
     kids = byParent;
-    loaded = true;
 }
 
-export function marksLoaded() { return loaded; }
 
 let timer = null;
 function refresh() {

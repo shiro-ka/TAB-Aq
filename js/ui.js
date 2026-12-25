@@ -31,7 +31,7 @@ export function menu(x, y, entries) {
     for (const e of entries) {
         if (e === '-') { m.append(el('hr')); continue; }
         if (e.head) { m.append(el('div', 'menu-head clip', e.head)); continue; }
-        const b = button('menu-item' + (e.danger ? ' danger' : ''), e.label, () => { closeMenu(); e.run(); });
+        const b = button('menu-item' + (e.error ? ' error' : ''), e.label, () => { closeMenu(); e.run(); });
         b.setAttribute('role', 'menuitem');
         m.append(b);
     }
@@ -67,7 +67,7 @@ export function overlay(content, onDismiss) {
 
 export function closeOverlays() { document.querySelectorAll('.overlay').forEach(dismiss); }
 
-export function confirmBox({ title, message, ok, danger }) {
+export function confirmBox({ title, message, ok, error }) {
     return new Promise(resolve => {
         const box = el('div', 'dialog');
         box.setAttribute('role', 'dialog');
@@ -77,7 +77,7 @@ export function confirmBox({ title, message, ok, danger }) {
         const o = overlay(box, () => resolve(false));
         const done = v => { o.remove(); resolve(v); };
         const no = button('btn', 'やめる', () => done(false));
-        act.append(no, button('btn ' + (danger ? 'warn' : 'primary'), ok, () => done(true)));
+        act.append(no, button('btn ' + (error ? 'error' : 'primary'), ok, () => done(true)));
         box.append(act);
         no.focus();
     });

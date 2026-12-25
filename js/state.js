@@ -84,6 +84,9 @@ export function shownDesktops(state) {
 
 const isInt = v => Number.isInteger(v) && Math.abs(v) < 100000;
 export const isWebUrl = v => typeof v === 'string' && /^https?:\/\//i.test(v);
+export function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
 
 function cleanItem(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.k !== 'string' || !raw.k) return null;

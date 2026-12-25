@@ -149,7 +149,7 @@ function itemMenu(x, y, it) {
     if (!isFixed(it.ref)) entries.push('-', { label: '名前を変える…', run: () => rename(it.ref) });
     if (!m.folder) entries.push({ label: 'URL を変える…', run: () => relink(it.ref) });
     entries.push('-', { label: 'デスクトップから外す', run: () => unplace(it.k) });
-    if (!isFixed(it.ref)) entries.push({ label: 'ブックマークを削除…', danger: true, run: () => deleteMark(it.ref) });
+    if (!isFixed(it.ref)) entries.push({ label: 'ブックマークを削除…', error: true, run: () => deleteMark(it.ref) });
     menu(x, y, entries);
 }
 
@@ -312,7 +312,7 @@ function follow(px, py) {
     drag.slot.style.top = (r - f.or) * cell + 4 + 'px';
     drag.slot.style.width = s.w * cell - 8 + 'px';
     drag.slot.style.height = s.h * cell - 8 + 'px';
-    drag.slot.classList.toggle('bad', !ok);
+    drag.slot.classList.toggle('error', !ok);
 }
 
 addEventListener('pointerup', e => {

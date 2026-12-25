@@ -80,7 +80,7 @@ export async function openSettings() {
         const on = multiBox.checked;
         change({ t: 'set', values: { multi: on }, desk: newKey('d') }).done.catch(() => toast('設定を保存できませんでした'));
         if (!on) setPage(0);
-        toast(on ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : '1枚目のデスクトップだけを出します（ほかのデスクトップは残っています）');
+        toast(on ? '下の点でデスクトップを切り替えられます。横スクロールや ← → でもめくれます' : 'デスクトップ 1 だけを出します（ほかのデスクトップは残っています）');
     });
 
     const star = el('label', 'check', 'Firefox の星ボタンで作ったブックマークを自動で置く');
@@ -273,7 +273,7 @@ export async function openSettings() {
         if (!f) return;
         const data = await readBackup(f);
         if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
-        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', danger: true });
+        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', error: true });
         if (!ok) return;
         let r;
         try { r = await restoreBackup(data); } catch (e) { toast(e.made ? `途中で止まりました。作り直したブックマーク ${e.made} 件は残っています` : '戻せませんでした'); return; }

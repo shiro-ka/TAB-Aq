@@ -47,7 +47,7 @@ export function openFolder(id) {
                 entries.push('-', { label: 'デスクトップに置く', run: () => { closeOverlays(); place(k.id); } });
                 if (!isFixed(k.id)) entries.push({ label: '名前を変える…', run: () => rename(k.id) });
                 if (!k.folder) entries.push({ label: 'URL を変える…', run: () => relink(k.id) });
-                if (!isFixed(k.id)) entries.push('-', { label: 'ブックマークを削除…', danger: true, run: () => deleteMark(k.id) });
+                if (!isFixed(k.id)) entries.push('-', { label: 'ブックマークを削除…', error: true, run: () => deleteMark(k.id) });
                 menu(e.clientX, e.clientY, entries);
             });
             grid.append(ic);
