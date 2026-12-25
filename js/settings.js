@@ -153,7 +153,7 @@ export async function openSettings() {
         if (preField.hidden) return;
         const when = new Date(p.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         const row = el('div', 'btn-row');
-        preField.replaceChildren(el('span', null, `この版に更新する前の並び（${when}）`), row);
+        preField.replaceChildren(el('span', null, `このバージョンに更新する前の並び（${when}）`), row);
         row.append(button('btn', '書き出す', () => exportBackup({ layout: p.layout, settings: p.settings, wallpaper: p.wallpaper }, 'tabaq-before-update')), button('btn', '戻す', async () => {
             const ok = await confirmBox({ title: '更新する前の並びに戻す', message: '今の並びと入れ替えます。今の並びは「残してある並び」として残すので、そこから戻せます。', ok: '戻す' });
             if (!ok) return;

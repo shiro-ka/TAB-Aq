@@ -255,7 +255,7 @@ async function push() {
         try {
             await writeKeys(o, Object.keys(got).filter(k => k.startsWith(V2) && !(k in o)));
         } catch (e) {
-            await setSyncState({ error: `同期できませんでした（${e.message}）。Firefox の同期に置ける大きさ（全部で約100KB、1項目8KB）を超えているかもしれません。この Firefox には保存してあります` });
+            await setSyncState({ error: `同期できませんでした（${e.message}）。Firefox の同期に保存できる大きさ（全部で約100KB、1項目8KB）を超えているかもしれません。この Firefox には保存してあります` });
             return;
         }
     }
