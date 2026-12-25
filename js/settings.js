@@ -3,7 +3,7 @@ import { applyLook } from './look.js';
 import { folderOptions } from './actions.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, change, ask, setWallpaper, showDesktop, onSyncState, onOutsideChange, newKey } from './store.js';
-import { WALLS, CELLS, CELL_LABELS, GROWTH } from './state.js';
+import { WALLS, CELLS, CELL_LABELS, GROWTH, THEMES, ACCENTS } from './state.js';
 import { findSaveFolder } from './marks.js';
 import { forgetIcons } from './favicon.js';
 
@@ -154,6 +154,9 @@ export async function openSettings() {
         set({ grid: v });
     });
 
+    const themeField = selectField('テーマ', THEMES.map(v => ({ value: v, label: v })), s.theme, v => { set({ theme: v }); applyLook(); });
+    const accentField = selectField('アクセント', ACCENTS.map(v => ({ value: v, label: v })), s.accent, v => { set({ accent: v }); applyLook(); });
+
     const wallField = el('div', 'field', '壁紙');
     const swatches = el('div', 'swatches');
     const showPicked = () => swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === store.settings.wall)));
@@ -230,6 +233,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const layer = overlay(box);
     act.append(button('btn primary', '閉じる', () => layer.close()));
-    box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, wallField, fontField, backField, preField, act);
+    box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, beforeField, saveField, themeField, accentField, wallField, fontField, backField, preField, act);
     multi.input.focus();
 }

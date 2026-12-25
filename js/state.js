@@ -18,6 +18,9 @@ export const WALLS = [
     { key: 'paper', label: '生成り', color: '#e9e4da', light: true }
 ];
 
+export const THEMES = ['hadal', 'trench', 'fjord', 'shoal'];
+export const ACCENTS = ['clown', 'turtle', 'konbu', 'jelly', 'aqua', 'uni', 'coral', 'la-mer', 'seal'];
+
 export const WIDGETS = {
     link: {
         label: 'リンク', w: 2, h: 1, sizes: [[2, 1], [3, 1], [2, 2]], url: d => d?.url,
@@ -46,7 +49,7 @@ export function firstLayout() {
 }
 
 export function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
+    return { multi: false, saveTo: null, wall: 'navy', theme: 'trench', accent: 'aqua', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
 }
 
 export function withLocal(incoming, current) {
@@ -123,6 +126,8 @@ export function cleanSettings(raw, base = firstSettings()) {
     if (typeof r.saveTo === 'string' || r.saveTo === null) s.saveTo = r.saveTo;
     if (typeof r.font === 'string') s.font = r.font.slice(0, 200);
     if (r.wall === 'image' || WALLS.some(w => w.key === r.wall)) s.wall = r.wall;
+    if (THEMES.includes(r.theme)) s.theme = r.theme;
+    if (ACCENTS.includes(r.accent)) s.accent = r.accent;
     if (GROWTH[r.grid]) s.grid = r.grid;
     if (CELLS.includes(r.cell)) s.cell = r.cell;
     return s;

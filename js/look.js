@@ -1,8 +1,13 @@
 import { store } from './store.js';
 import { WALLS } from './state.js';
 
+export function applyTheme(s) {
+    document.documentElement.dataset.tabaqTheme = `${s.theme} ${s.accent}`;
+}
+
 export function applyLook() {
     const root = document.documentElement;
+    applyTheme(store.settings);
     const wall = WALLS.find(w => w.key === store.settings.wall);
     const image = store.settings.wall === 'image' && store.wallpaper;
     root.style.setProperty('--wall', image ? `url("${store.wallpaper}")` : (wall || WALLS[0]).color);

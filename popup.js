@@ -1,4 +1,5 @@
 import { store, loadStore, desktops } from './js/store.js';
+import { applyTheme } from './js/look.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -10,6 +11,7 @@ $('.pop-open').addEventListener('click', async () => {
 async function init() {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     await loadStore();
+    applyTheme(store.settings);
     const page = $('.pop-page');
     if (!tab || !/^https?:/.test(tab.url || '')) {
         page.hidden = true;
