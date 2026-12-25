@@ -3,7 +3,8 @@ import { applyLook } from './look.js';
 import { folderOptions } from './actions.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
 import { store, change, ask, setWallpaper, showDesktop, onSyncState, onOutsideChange, newKey } from './store.js';
-import { WALLS, CELLS, CELL_LABELS, GROWTH, THEMES, ACCENTS } from './state.js';
+import { WALLS, CELLS, CELL_LABELS, GROWTH, THEMES, THEME_LABELS, ACCENTS } from './state.js';
+import { hasThemeApi } from './firefox-theme.js';
 import { findSaveFolder } from './marks.js';
 import { forgetIcons } from './favicon.js';
 
@@ -154,7 +155,7 @@ export async function openSettings() {
         set({ grid: v });
     });
 
-    const themeField = selectField('テーマ', THEMES.map(v => ({ value: v, label: v })), s.theme, v => { set({ theme: v }); applyLook(); });
+    const themeField = selectField('テーマ', THEMES.filter(v => v !== 'firefox' || hasThemeApi()).map(v => ({ value: v, label: THEME_LABELS[v] || v })), s.theme, v => { set({ theme: v }); applyLook(); });
     const accentField = selectField('アクセント', ACCENTS.map(v => ({ value: v, label: v })), s.accent, v => { set({ accent: v }); applyLook(); });
 
     const wallField = el('div', 'field', '壁紙');

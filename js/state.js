@@ -1,3 +1,5 @@
+import { hasThemeApi } from './firefox-theme.js';
+
 export const LOCAL_ONLY = ['sync', 'autoStar', 'learnIcons', 'cell', 'saveTo'];
 
 export const COLS = 10;
@@ -13,12 +15,14 @@ export const CELLS = [72, 96, 120];
 export const CELL_LABELS = ['小', '中', '大'];
 
 export const WALLS = [
+    { key: 'theme', label: 'テーマの色', color: 'var(--tabaq-color-bg)', light: false },
     { key: 'navy', label: '紺', color: '#1b2230', light: false },
     { key: 'forest', label: '深緑', color: '#2d3b33', light: false },
     { key: 'paper', label: '生成り', color: '#e9e4da', light: true }
 ];
 
-export const THEMES = ['hadal', 'trench', 'fjord', 'shoal'];
+export const THEMES = ['firefox', 'hadal', 'trench', 'fjord', 'shoal'];
+export const THEME_LABELS = { firefox: 'Firefox に合わせる' };
 export const ACCENTS = ['clown', 'turtle', 'konbu', 'jelly', 'aqua', 'uni', 'coral', 'la-mer', 'seal'];
 
 export const WIDGETS = {
@@ -49,7 +53,7 @@ export function firstLayout() {
 }
 
 export function firstSettings() {
-    return { multi: false, saveTo: null, wall: 'navy', theme: 'trench', accent: 'aqua', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
+    return { multi: false, saveTo: null, wall: 'theme', theme: hasThemeApi() ? 'firefox' : 'trench', accent: 'aqua', font: '', autoStar: false, learnIcons: true, sync: false, grid: 'fixed', cell: 96 };
 }
 
 export function withLocal(incoming, current) {
@@ -127,6 +131,7 @@ export function cleanSettings(raw, base = firstSettings()) {
     if (typeof r.font === 'string') s.font = r.font.slice(0, 200);
     if (r.wall === 'image' || WALLS.some(w => w.key === r.wall)) s.wall = r.wall;
     if (THEMES.includes(r.theme)) s.theme = r.theme;
+    else if (Object.keys(r).length) s.theme = 'trench';
     if (ACCENTS.includes(r.accent)) s.accent = r.accent;
     if (GROWTH[r.grid]) s.grid = r.grid;
     if (CELLS.includes(r.cell)) s.cell = r.cell;

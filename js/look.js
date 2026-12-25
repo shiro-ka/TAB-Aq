@@ -1,19 +1,54 @@
 import { store } from './store.js';
 import { WALLS } from './state.js';
+import { hasThemeApi, readLook, paint, remember, isLight } from './firefox-theme.js';
 
-export function applyTheme(s) {
-    document.documentElement.dataset.tabaqTheme = `${s.theme} ${s.accent}`;
+let asked = 0;
+let shown = '';
+let watching = false;
+
+export function applyTheme(s, done = () => {}) {
+    const key = `${s.theme} ${s.accent}`;
+    if (key === shown) return done();
+    shown = key;
+    const root = document.documentElement;
+    const firefox = s.theme === 'firefox' && hasThemeApi();
+    root.dataset.tabaqTheme = `${firefox ? 'trench' : s.theme} ${s.accent}`;
+    const turn = ++asked;
+    if (!firefox) {
+        paint(root, null);
+        remember('');
+        return done();
+    }
+    if (!watching) {
+        watching = true;
+        browser.theme.onUpdated?.addListener(() => {
+            shown = '';
+            applyTheme(store.settings, done);
+        });
+    }
+    readLook(s.accent).then(next => {
+        if (turn !== asked) return;
+        paint(root, next);
+        remember('firefox', next);
+        done();
+    });
 }
 
 export function applyLook() {
+    applyTheme(store.settings, applyWall);
+    applyWall();
     const root = document.documentElement;
-    applyTheme(store.settings);
-    const wall = WALLS.find(w => w.key === store.settings.wall);
-    const image = store.settings.wall === 'image' && store.wallpaper;
-    root.style.setProperty('--wall', image ? `url("${store.wallpaper}")` : (wall || WALLS[0]).color);
-    document.body.classList.toggle('light', !image && !!wall?.light);
-    document.body.classList.toggle('image', !!image);
     const font = store.settings.font.trim();
     if (font) root.style.setProperty('--font', `"${font.replace(/"/g, '')}", sans-serif`);
     else root.style.removeProperty('--font');
+}
+
+function applyWall() {
+    const root = document.documentElement;
+    const wall = WALLS.find(w => w.key === store.settings.wall);
+    const image = store.settings.wall === 'image' && store.wallpaper;
+    root.style.setProperty('--wall', image ? `url("${store.wallpaper}")` : (wall || WALLS[0]).color);
+    const light = wall?.key === 'theme' ? isLight(getComputedStyle(root).getPropertyValue('--tabaq-color-bg').trim()) : !!wall?.light;
+    document.body.classList.toggle('light', !image && light);
+    document.body.classList.toggle('image', !!image);
 }
