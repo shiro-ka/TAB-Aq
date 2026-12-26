@@ -182,7 +182,7 @@ function showSync() {
     syncBtn.classList.toggle('error', !!(on && (s.error || s.choose)));
     syncBtn.title = on ? syncLine() : '';
     if (on && s.error) { syncBtn.textContent = '同期できていません'; syncBtn.hidden = false; }
-    else if (on && s.choose) { syncBtn.textContent = '同期の並びを選ぶ'; syncBtn.hidden = false; }
+    else if (on && s.choose) { syncBtn.textContent = 'どちらの配置を使うか選ぶ'; syncBtn.hidden = false; }
     else if (on && s.dirty) { syncBtn.hidden = true; slowTimer = setTimeout(() => { syncBtn.textContent = '同期に書いています'; syncBtn.hidden = false; }, 5000); }
     else syncBtn.hidden = true;
 }

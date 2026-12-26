@@ -14,10 +14,16 @@ export function syncLine() {
     const s = store.syncState || {};
     if (!store.settings.sync) return '';
     if (s.error) return s.error;
-    if (s.choose) return 'ほかの Firefox の並びが届きました。どちらを使うか選ぶまで、同期を止めています';
-    if (s.dirty) return '同期にまだ書いていない変更があります。書き終わるまで、この Firefox の並びを使います';
+    if (s.choose) return 'ほかの Firefox の配置が届きました。どちらを使うか選ぶまで、同期を止めています';
+    if (s.dirty) return '同期にまだ書いていない変更があります。書き終わるまで、この Firefox の配置を使います';
     if (s.met) return '同期しています';
-    return 'まだほかの Firefox とつながっていません。どの Firefox でも、アカウントにログインし、Firefox の同期の「アドオン」とこの設定をオンにしてください（届くまで10分ほどかかります）';
+    return 'まだほかの Firefox とつながっていません';
+}
+
+function syncHelp() {
+    if (!store.settings.sync) return '';
+    const how = store.syncState?.met ? '' : 'どの Firefox でも、アカウントにログインし、Firefox の同期の「アドオン」とこの設定をオンにしてください（届くまで10分ほどかかります）。\n';
+    return how + '90日より長く使っていなかった Firefox をつなぐと、そのあいだに消したものが戻ることがあります。\nパソコンの時計が大きくずれていると、古いほうの変更が残ることがあります。';
 }
 
 function countText(c) {
@@ -27,10 +33,10 @@ function countText(c) {
 async function turnSyncOn() {
     let r = await ask({ t: 'sync-on', use: 'ask' });
     if (r?.ask) {
-        const what = r.layout ? '並び' : '設定';
+        const what = r.layout ? '配置' : '設定';
         const use = await choiceBox({
             title: `同期とこの Firefox で${what}が違います`,
-            message: (r.layout ? `同期にある並び: ${countText(r.remote)}\nこの Firefox の並び: ${countText(r.local)}\n` : 'テーマや壁紙などの設定が違います。並びは同じです。\n') + `選ばなかったほうの${what}は1つ残し、設定の「置き換える前の並びに戻す」で戻せます。`,
+            message: (r.layout ? `同期にある配置: ${countText(r.remote)}\nこの Firefox の配置: ${countText(r.local)}\n` : 'テーマや壁紙などの設定が違います。配置は同じです。\n') + `選ばなかったほうの${what}は1つ残し、設定の「置き換える前の配置に戻す」で戻せます。`,
             choices: [
                 { value: null, label: 'やめる' },
                 { value: 'local', label: `この Firefox の${what}を使う` },
@@ -79,18 +85,19 @@ export async function openSettings() {
         try { await forgetIcons(); toast('覚えたアイコンを消しました'); } catch { toast('消せませんでした'); }
     }));
 
-    const sync = checkField('Firefox アカウントで並びと設定を同期する', s.sync);
+    const sync = checkField('Firefox アカウントで配置と設定を同期する', s.sync);
     const syncBox = sync.input;
     const syncNote = el('small', 'sync-line');
+    const syncMore = el('small', 'sync-help');
     const chooseRow = el('div', 'btn-row');
-    chooseRow.append(button('btn', '並びを選ぶ…', async () => {
+    chooseRow.append(button('btn', '配置を選ぶ…', async () => {
         try {
             const r = await turnSyncOn();
             if (r?.error) toast(r.error);
-            else if (r) toast(r.took ? '同期のほうに合わせました。前の並びと設定は「置き換える前の並びに戻す」で戻せます' : 'この Firefox のほうで同期を始めました');
+            else if (r) toast(r.took ? '同期のほうに合わせました。前の配置と設定は「置き換える前の配置に戻す」で戻せます' : 'この Firefox のほうで同期を始めました');
         } catch { toast('切り替えられませんでした'); }
     }));
-    const showSync = () => { syncNote.textContent = syncLine(); syncNote.hidden = !syncNote.textContent; chooseRow.hidden = !(store.settings.sync && store.syncState?.choose); };
+    const showSync = () => { syncNote.textContent = syncLine(); syncNote.hidden = !syncNote.textContent; syncMore.textContent = syncHelp(); syncMore.hidden = !syncMore.textContent; chooseRow.hidden = !(store.settings.sync && store.syncState?.choose); };
     showSync();
     const offSync = onSyncState(() => box.isConnected ? showSync() : offSync());
     syncBox.addEventListener('change', async () => {
@@ -98,7 +105,7 @@ export async function openSettings() {
         try {
             if (!syncBox.checked) {
                 await change({ t: 'set', values: { sync: false } }).done;
-                toast('同期をやめました。今の並びはこの Firefox に残ります');
+                toast('同期をやめました。今の配置はこの Firefox に残ります');
                 return;
             }
             const r = await turnSyncOn();
@@ -107,8 +114,8 @@ export async function openSettings() {
                 if (r?.error) toast(r.error);
                 return;
             }
-            toast(r.took ? '同期のほうに合わせました。前の並びと設定は「置き換える前の並びに戻す」で戻せます'
-                : r.wrote ? '同期を始めました。ほかの Firefox でもオンにすると、この並びを選べます'
+            toast(r.took ? '同期のほうに合わせました。前の配置と設定は「置き換える前の配置に戻す」で戻せます'
+                : r.wrote ? '同期を始めました。ほかの Firefox でもオンにすると、この配置を選べます'
                 : '同期を始めました');
         } catch {
             syncBox.checked = store.settings.sync;
@@ -125,12 +132,12 @@ export async function openSettings() {
         beforeField.hidden = !b;
         if (!b) return;
         const when = new Date(b.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-        beforeField.replaceChildren(el('span', null, `残してある並び: ${b.why}（${when}）`), button('btn', '置き換える前の並びに戻す', async () => {
-            const ok = await confirmBox({ title: '残してある並びに戻す', message: '今の並びと入れ替えます。今の並びは代わりに残すので、もう一度押すと戻せます。', ok: '戻す' });
+        beforeField.replaceChildren(el('span', null, `残してある配置: ${b.why.replaceAll('並び', '配置')}（${when}）`), button('btn', '置き換える前の配置に戻す', async () => {
+            const ok = await confirmBox({ title: '残してある配置に戻す', message: '今の配置と入れ替えます。今の配置は代わりに残すので、もう一度押すと戻せます。', ok: '戻す' });
             if (!ok) return;
             try {
                 const r = await ask({ t: 'restore-before' });
-                toast(r?.restored ? '戻しました' : '残してある並びがありません');
+                toast(r?.restored ? '戻しました' : '残してある配置がありません');
             } catch { toast('戻せませんでした'); }
         }));
     };
@@ -161,13 +168,13 @@ export async function openSettings() {
         if (preField.hidden) return;
         const when = new Date(p.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         const row = el('div', 'btn-row');
-        preField.replaceChildren(el('span', null, `このバージョンに更新する前の並び（${when}）`), row);
+        preField.replaceChildren(el('span', null, `このバージョンに更新する前の配置（${when}）`), row);
         row.append(button('btn', '書き出す', () => exportBackup({ layout: p.layout, settings: p.settings, wallpaper: p.wallpaper }, 'tabaq-before-update')), button('btn', '戻す', async () => {
-            const ok = await confirmBox({ title: '更新する前の並びに戻す', message: '今の並びと入れ替えます。今の並びは「残してある並び」として残すので、そこから戻せます。', ok: '戻す' });
+            const ok = await confirmBox({ title: '更新する前の配置に戻す', message: '今の配置と入れ替えます。今の配置は「残してある配置」として残すので、そこから戻せます。', ok: '戻す' });
             if (!ok) return;
             try {
                 const r = await ask({ t: 'restore-pre' });
-                toast(r?.restored ? '更新する前の並びに戻しました' : '更新する前の並びがありません');
+                toast(r?.restored ? '更新する前の配置に戻しました' : '更新する前の配置がありません');
             } catch { toast('戻せませんでした'); }
         }));
     };
@@ -260,7 +267,7 @@ export async function openSettings() {
     fontField.append(fontInput, fontNote);
     checkFont();
 
-    const backField = el('div', 'field', 'バックアップ（並び・設定・壁紙と、並べたブックマークの URL）');
+    const backField = el('div', 'field', 'バックアップ（配置・設定・壁紙と、並べたブックマークの URL）');
     const backRow = el('div', 'btn-row');
     const backFile = el('input');
     backFile.type = 'file';
@@ -272,8 +279,8 @@ export async function openSettings() {
         if (!f) return;
         const data = await readBackup(f);
         if (!data) { toast('TAB Aq のバックアップのファイルではありません'); return; }
-        if (!data.layout.desktops.length) { toast('このバックアップは中身が空なので読み込みませんでした。今の並びはそのままです'); return; }
-        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の並びと設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', error: true });
+        if (!data.layout.desktops.length) { toast('このバックアップは中身が空なので読み込みませんでした。今の配置はそのままです'); return; }
+        const ok = await confirmBox({ title: 'バックアップから戻す', message: `${new Date(data.at).toLocaleDateString('sv-SE')} のバックアップで、今の配置と設定を置き換えます。この Firefox に無いブックマークは、控えの URL から作り直します。`, ok: '戻す', error: true });
         if (!ok) return;
         let r;
         try { r = await restoreBackup(data); } catch (e) { toast(e.made ? `途中で止まりました。作り直したブックマーク ${e.made} 件は残っています` : '戻せませんでした'); return; }
@@ -286,6 +293,6 @@ export async function openSettings() {
     const act = el('div', 'actions');
     const layer = overlay(box);
     act.append(button('btn primary', '閉じる', () => layer.close()));
-    box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, chooseRow, lostField, beforeField, saveField, themeField, accentField, wallField, fontField, backField, preField, act);
+    box.append(multi, gridField, cellField, star, learn, forget, sync, syncNote, chooseRow, syncMore, lostField, beforeField, saveField, themeField, accentField, wallField, fontField, backField, preField, act);
     multi.input.focus();
 }

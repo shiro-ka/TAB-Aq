@@ -99,7 +99,8 @@ body { background: var(--tabaq-color-bg); overflow: hidden; user-select: none; }
 .swatch { width: 48px; height: 36px; border-radius: 8px; border: 2px solid var(--tabaq-color-line-weak); cursor: pointer; }
 .swatch[aria-pressed="true"] { border-color: var(--tabaq-color-text); }
 .swatch-pick { width: auto; padding: 0 12px; background: var(--tabaq-color-item); font-size: 12px; }
-.sync-line { color: var(--tabaq-color-text-note); font-size: 12px; line-height: 1.6; margin-top: -6px; }
+.sync-line { color: var(--tabaq-color-text); font-size: 13px; line-height: 1.6; margin-top: -6px; }
+.sync-help { color: var(--tabaq-color-text-note); font-size: 12px; line-height: 1.6; margin-top: -6px; white-space: pre-line; }
 .before-field { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .lost-row { display: flex; }
 .lost-row > .clip { flex: 1 1 120px; font-size: 14px; color: var(--tabaq-color-text); }

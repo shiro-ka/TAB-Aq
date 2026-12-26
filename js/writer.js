@@ -464,12 +464,12 @@ async function syncOn(use) {
     if (use === 'ask' && !same && !isStarter(state)) return { ask: true, ...compare(state, next) };
     const met = remote.meta?.by !== me;
     if (use === 'local') {
-        await turnOn(snapshot('同期の並びをこの Firefox の並びで置き換える前（同期にあった並び）', next.layout, next.settings), known, next);
+        await turnOn(snapshot('同期の配置をこの Firefox の配置で置き換える前（同期にあった配置）', next.layout, next.settings), known, next);
         await setSyncState({ dirty: true, error: null, choose: null, met });
         scheduleSync(0);
         return { on: true, wrote: true };
     }
-    const extra = same ? {} : snapshot('同期の並びに揃える前', state.layout, state.settings);
+    const extra = same ? {} : snapshot('同期の配置に揃える前', state.layout, state.settings);
     state = { layout: next.layout, settings: { ...next.settings, sync: true } };
     stamps = known;
     await commit(extra);
@@ -499,7 +499,7 @@ async function restorePre() {
     if (!p?.layout) return { none: true };
     const settings = withLocal(p.settings, state.settings);
     const from = state;
-    const extra = snapshot('更新前の並びに戻す前', state.layout, state.settings);
+    const extra = snapshot('更新前の配置に戻す前', state.layout, state.settings);
     state = { layout: cleanLayout(p.layout, settings), settings };
     await commit(extra, from);
     if (state.settings.sync) { await setSyncState({ dirty: true }); scheduleSync(); }
