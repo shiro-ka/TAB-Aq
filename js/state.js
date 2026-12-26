@@ -185,44 +185,6 @@ export function sameLayout(a, b) {
     return flat(a) === flat(b);
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-function pick(from, mine, theirs) {
-    if (same(mine, from)) return theirs;
-    if (same(theirs, from)) return mine;
-    return mine ?? theirs;
-}
-
-function itemsByKey(layout) {
-    const out = new Map();
-    for (const d of layout.desktops) for (const it of d.items) {
-        const { k, ref, widget, c, r, w, h, data } = it;
-        out.set(k, { desk: d.id, it: { k, ref, widget, w, h, data, c, r } });
-    }
-    return out;
-}
-
-export function mergeStates(from, mine, theirs) {
-    const [f, m, t] = [from, mine, theirs].map(s => itemsByKey(s.layout));
-    const ids = s => s.layout.desktops.map(d => d.id);
-    const [fd, md, td] = [from, mine, theirs].map(ids);
-    const desks = [...new Set([...td, ...md])].filter(id => pick(fd.includes(id) || undefined, md.includes(id) || undefined, td.includes(id) || undefined));
-    const desktops = desks.map(id => ({ id, items: [] }));
-    for (const k of new Set([...t.keys(), ...m.keys()])) {
-        const got = pick(f.get(k), m.get(k), t.get(k));
-        if (!got) continue;
-        let desk = desktops.find(d => d.id === got.desk);
-        if (!desk) desktops.push(desk = { id: got.desk, items: [] });
-        desk.items.push(got.it);
-    }
-    const settings = {};
-    for (const key of new Set([...Object.keys(theirs.settings), ...Object.keys(mine.settings)])) {
-        const v = pick(from.settings[key], mine.settings[key], theirs.settings[key]);
-        if (v !== undefined) settings[key] = v;
-    }
-    return { layout: { v: 1, desktops }, settings };
-}
-
 export function summary(layout) {
     let marks = 0, widgets = 0;
     for (const d of layout.desktops) for (const it of d.items) it.ref ? marks++ : widgets++;
