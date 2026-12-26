@@ -183,7 +183,6 @@ addEventListener('pointerup', e => {
     }
     d.ghost.remove();
     d.slot.remove();
-    currentGrid()?.classList.remove('dropping');
     const { c, r } = d.target;
     const { now, done } = change({ t: 'move', k: d.it.k, c, r });
     done.catch(failed);
@@ -197,7 +196,6 @@ addEventListener('pointercancel', () => {
     clearInterval(drag.scroller);
     drag.ghost?.remove();
     drag.slot?.remove();
-    drag.node?.classList.remove('dragging');
     drag = null;
     render();
 });

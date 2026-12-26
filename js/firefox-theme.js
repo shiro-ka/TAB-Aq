@@ -6,8 +6,8 @@ const ACCENT = ['tab_line', 'icons_attention', 'toolbar_field_border_focus', 'po
 const LIGHT = { ntp_background: '#f0f0f4', ntp_card_background: '#ffffff', toolbar_field: '#e0e0e6', ntp_text: '#15141a' };
 const LIGHT_ERROR = '#c50042';
 const NAMES = ['bg', 'panel', 'item', 'tint', 'text', 'text-control', 'text-note', 'text-disabled', 'accent', 'accent-tint', 'error', 'error-tint', 'line-weak', 'line-strong', 'hover', 'field', 'backdrop'];
-const LOOK_KEY = 'tabaq-firefox-look';
-const MODE_KEY = 'tabaq-theme-mode';
+const LOOK_KEY = 'tabaq-look';
+const OLD_KEYS = ['tabaq-firefox-look', 'tabaq-theme-mode'];
 
 export const hasThemeApi = () => typeof browser !== 'undefined' && !!browser.theme?.getCurrent;
 
@@ -60,7 +60,9 @@ function readable(fg, grounds, target = 4.5) {
 function pick(colors, keys, under, ok = () => true) {
     for (const k of keys) {
         const c = rgba(colors[k]);
-        if (c && c[3] > 0 && ok(c)) return over(c, under);
+        if (!c || c[3] <= 0) continue;
+        const shown = over(c, under);
+        if (ok(shown)) return shown;
     }
     return null;
 }
@@ -78,9 +80,10 @@ export function lookFrom(colors, fallbackAccent, fallbackError) {
     if (!bg) return null;
     const light = lum(bg) > 0.18;
     const toward = light ? [0, 0, 0, 1] : [255, 255, 255, 1];
-    let panel = pick(colors, PANEL, bg) || mix(bg, toward, 0.06);
+    const sameSide = c => lum(c) > 0.18 === light;
+    let panel = pick(colors, PANEL, bg, sameSide) || mix(bg, toward, 0.06);
     if (ratio(panel, bg) < 1.08) panel = mix(bg, toward, 0.06);
-    const item = pick(colors, ITEM, panel) || mix(panel, toward, 0.08);
+    const item = pick(colors, ITEM, panel, sameSide) || mix(panel, toward, 0.08);
     const textRaw = pick(colors, TEXT, panel) || (light ? [20, 20, 24, 1] : [240, 240, 244, 1]);
     const text = readable(textRaw, [bg, panel, item]);
     const note = readable(mix(text, panel, 0.3), [panel, item]);
@@ -128,9 +131,12 @@ export async function readLook(accent) {
     return look;
 }
 
-export function remember(mode, look) {
+export function remember(part) {
     try {
-        localStorage.setItem(MODE_KEY, mode);
-        if (look !== undefined) localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+        const was = localStorage.getItem(LOOK_KEY);
+        const next = JSON.stringify({ ...JSON.parse(was || '{}'), ...part });
+        if (next === was) return;
+        localStorage.setItem(LOOK_KEY, next);
+        for (const k of OLD_KEYS) localStorage.removeItem(k);
     } catch {}
 }

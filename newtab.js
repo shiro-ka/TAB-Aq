@@ -17,7 +17,8 @@ const dotsEl = document.querySelector('.dots');
 
 function itemNode(it, f, cell, keep) {
     const s = size(it);
-    const node = keep || el('div', 'item');
+    const node = keep || el('div');
+    node.className = 'item';
     node.dataset.k = it.k;
     node.style.left = (it.c - f.oc) * cell + 'px';
     node.style.top = (it.r - f.or) * cell + 'px';
@@ -39,7 +40,10 @@ function render() {
     const desks = desktops();
     if (store.desktopIndex >= desks.length) store.desktopIndex = desks.length - 1;
     const before = [...track.children].map((p, i) => frames[i] && { sl: p.scrollLeft, st: p.scrollTop, f: frames[i] });
-    const typing = document.activeElement?.closest?.('.track .item');
+    const active = document.activeElement;
+    const focused = active?.closest?.('.track .item');
+    const typing = active?.matches('textarea') ? focused : null;
+    const ring = !!focused && active.matches(':focus-visible');
     frames.length = 0;
     if (track.children.length !== desks.length) track.replaceChildren(...desks.map(() => { const p = el('div', 'desktop'); p.append(el('div', 'grid')); return p; }));
     desks.forEach((desk, pi) => {
@@ -48,6 +52,7 @@ function render() {
         const grid = pane.querySelector('.grid');
         const f = frameOf(desk.items, cell);
         frames[pi] = f;
+        grid.classList.remove('dropping');
         grid.style.width = f.cols * cell + 'px';
         grid.style.height = f.rows * cell + 'px';
         const keep = typing && grid.contains(typing) && desk.items.find(it => it.k === typing.dataset.k) ? typing : null;
@@ -57,6 +62,7 @@ function render() {
             else grid.append(itemNode(it, f, cell));
         }
     });
+    if (focused && !typing) track.querySelector(`[data-k="${CSS.escape(focused.dataset.k)}"] :is(button, [tabindex])`)?.focus({ preventScroll: true, focusVisible: ring });
     [...track.children].forEach((pane, pi) => {
         const f = frames[pi];
         const b = before[pi];
