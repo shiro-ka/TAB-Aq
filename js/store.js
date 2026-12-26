@@ -26,6 +26,7 @@ let base = null;
 let baseRev = -1;
 const pending = [];
 const drafts = new Map();
+const newest = new Map();
 let draftTimer = null;
 let draftFirst = 0;
 let draftFails = 0;
@@ -102,6 +103,7 @@ export function ask(op) {
 
 export function draft(k, data) {
     drafts.set(k, data);
+    newest.set(k, data);
     if (!draftFirst) draftFirst = Date.now();
     clearTimeout(draftTimer);
     const wait = draftFails ? DRAFT_RETRY : Math.max(0, Math.min(DRAFT_WAIT, draftFirst + DRAFT_MAX - Date.now()));
@@ -115,7 +117,8 @@ export function flushDrafts() {
     const all = [...drafts];
     drafts.clear();
     for (const [k, data] of all) change({ t: 'data', k, data }).done.then(() => { draftFails = 0; }, () => {
-        if (!drafts.has(k)) draft(k, data);
+        if (newest.get(k) !== data) return;
+        draft(k, data);
         if (!draftFails++) for (const fn of draftFailListeners) fn();
     });
 }
