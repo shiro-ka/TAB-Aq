@@ -143,35 +143,47 @@ export function cleanSettings(raw, base = firstSettings()) {
     return s;
 }
 
-export function cleanLayout(raw, settings) {
-    const desks = Array.isArray(raw?.desktops) ? raw.desktops : [];
-    const seenK = new Set();
-    const seenId = new Set();
+function desksOf(raw) {
+    const seen = new Set();
     const out = [];
-    desks.forEach((d, i) => {
+    (Array.isArray(raw?.desktops) ? raw.desktops : []).forEach((d, i) => {
         if (!d || typeof d !== 'object') return;
         let id = typeof d.id === 'string' && d.id ? d.id : 'd' + i;
-        while (seenId.has(id)) id += '_';
-        seenId.add(id);
+        while (seen.has(id)) id += '_';
+        seen.add(id);
+        out.push({ id, items: (Array.isArray(d.items) ? d.items : []).map(cleanItem).filter(Boolean) });
+    });
+    return out;
+}
+
+export function tidyLayout(raw) {
+    return { v: 1, desktops: desksOf(raw) };
+}
+
+function below(items, it) {
+    for (let r = ROWS; ; r++) for (let c = 0; c + size(it).w <= COLS; c++) if (isFree(items, it, c, r)) return { c, r };
+}
+
+export function cleanLayout(raw, settings) {
+    const seenK = new Set();
+    const out = [];
+    for (const d of desksOf(raw)) {
         const items = [];
         const refs = new Set();
         const later = [];
-        for (const raw of Array.isArray(d.items) ? d.items : []) {
-            const it = cleanItem(raw);
-            if (!it || seenK.has(it.k) || (it.ref && refs.has(it.ref))) continue;
+        for (const it of d.items) {
+            if (seenK.has(it.k) || (it.ref && refs.has(it.ref))) continue;
             seenK.add(it.k);
             if (it.ref) refs.add(it.ref);
             if ('c' in it && isFree(items, it, it.c, it.r)) items.push(it);
             else later.push(it);
         }
         for (const it of later) {
-            const spot = freeCell(settings, items, it);
-            if (spot) Object.assign(it, spot);
-            else if (!('c' in it)) Object.assign(it, { c: 0, r: Math.max(0, ...items.map(o => o.r + size(o).h)) });
+            Object.assign(it, freeCell(settings, items, it) || below(items, it));
             items.push(it);
         }
-        out.push({ id, items });
-    });
+        out.push({ id: d.id, items });
+    }
     if (!out.length) out.push({ id: 'd0', items: [] });
     return { v: 1, desktops: out };
 }
@@ -191,8 +203,10 @@ export function summary(layout) {
     return { desktops: layout.desktops.length, marks, widgets };
 }
 
-export function isStarter(layout) {
-    return layout.desktops.every(d => d.items.every(it => it.widget && !(it.widget === 'memo' && it.data?.text)));
+export function isStarter({ layout, settings }) {
+    const [a, b] = [settings, firstSettings()].map(s => JSON.stringify(sharedSettings(cleanSettings(s))));
+    const urls = firstLayout().desktops[0].items.map(it => it.data?.url);
+    return a === b && layout.desktops.every(d => d.items.every(it => it.widget === 'clock' || it.widget === 'link' && urls.includes(it.data?.url)));
 }
 
 function findItem(layout, k) {

@@ -7,7 +7,8 @@ const KEYS = {
     rev: 'tabaq-rev',
     sync: 'tabaq-sync-state',
     before: 'tabaq-before',
-    pre: 'tabaq-pre-v2'
+    pre: 'tabaq-pre-v2',
+    lost: 'tabaq-lost'
 };
 
 export const view = { cols: COLS };
@@ -19,6 +20,7 @@ export const store = {
     syncState: { dirty: false, error: null },
     before: null,
     pre: null,
+    lost: [],
     desktopIndex: 0,
 };
 
@@ -40,6 +42,8 @@ const syncListeners = new Set();
 export function onSyncState(fn) { syncListeners.add(fn); return () => syncListeners.delete(fn); }
 function notify() { for (const fn of listeners) fn(); }
 const draftFailListeners = new Set();
+const lostListeners = new Set();
+export function onLost(fn) { lostListeners.add(fn); }
 export function onDraftFail(fn) { draftFailListeners.add(fn); }
 
 function rebuild() {
@@ -66,6 +70,7 @@ export async function loadStore() {
     store.syncState = got[KEYS.sync] || { dirty: false, error: null };
     store.before = got[KEYS.before] || null;
     store.pre = got[KEYS.pre] || null;
+    store.lost = got[KEYS.lost] || [];
     rebuild();
     if (!got[KEYS.layout]) send({ t: 'noop' }).catch(() => {});
 }
@@ -159,6 +164,12 @@ browser.storage.onChanged.addListener((changes, area) => {
     if (KEYS.wallpaper in changes) { store.wallpaper = cleanWallpaper(changes[KEYS.wallpaper].newValue); changed = true; }
     if (KEYS.before in changes) { store.before = changes[KEYS.before].newValue || null; changed = true; }
     if (KEYS.pre in changes) { store.pre = changes[KEYS.pre].newValue || null; changed = true; }
+    if (KEYS.lost in changes) {
+        const had = store.lost[0]?.id;
+        store.lost = changes[KEYS.lost].newValue || [];
+        changed = true;
+        if (store.lost[0] && store.lost[0].id !== had && store.lost[0].at > Date.now() - 60000) for (const fn of lostListeners) fn();
+    }
     if (KEYS.sync in changes) {
         const prev = store.syncState;
         store.syncState = changes[KEYS.sync].newValue || { dirty: false, error: null };

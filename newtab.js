@@ -1,4 +1,4 @@
-import { store, view, loadStore, change, desktops, showDesktop, newKey, onOutsideChange, onSyncState, onDraftFail } from './js/store.js';
+import { store, view, loadStore, change, desktops, showDesktop, newKey, onOutsideChange, onSyncState, onDraftFail, onLost } from './js/store.js';
 import { size } from './js/state.js';
 import { loadMarks, mark, onMarksChange } from './js/marks.js';
 import { loadFaviconCache } from './js/favicon.js';
@@ -170,6 +170,7 @@ addEventListener('resize', () => {
 });
 onMarksChange(render);
 onOutsideChange(render);
+onLost(() => toast('同じメモをほかの Firefox でも書いていたので、新しいほうを残しました。もう一方の文は設定から戻せます'));
 onDraftFail(() => toast('メモを保存できませんでした。このタブを開いたままにすると、もう一度保存します'));
 
 const syncBtn = document.querySelector('.bar-sync');
@@ -178,9 +179,10 @@ function showSync() {
     const s = store.syncState || {};
     clearTimeout(slowTimer);
     const on = store.settings.sync;
-    syncBtn.classList.toggle('error', !!(on && s.error));
+    syncBtn.classList.toggle('error', !!(on && (s.error || s.choose)));
     syncBtn.title = on ? syncLine() : '';
     if (on && s.error) { syncBtn.textContent = '同期できていません'; syncBtn.hidden = false; }
+    else if (on && s.choose) { syncBtn.textContent = '同期の並びを選ぶ'; syncBtn.hidden = false; }
     else if (on && s.dirty) { syncBtn.hidden = true; slowTimer = setTimeout(() => { syncBtn.textContent = '同期に書いています'; syncBtn.hidden = false; }, 5000); }
     else syncBtn.hidden = true;
 }

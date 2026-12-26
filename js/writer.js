@@ -1,5 +1,5 @@
-import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, withLocal } from './state.js';
-import { merge, later, noStamps, restamp, stampFrom, sameStamps } from './merge.js';
+import { apply, cleanLayout, cleanSettings, cleanWallpaper, firstLayout, firstSettings, sharedSettings, sameLayout, summary, isStarter, tidyLayout, withLocal } from './state.js';
+import { merge, record, join, itemOf, noStamps, restamp, stampFrom, sameStamps } from './merge.js';
 import { flatten, isSvg } from './picture.js';
 
 export const KEYS = {
@@ -10,7 +10,8 @@ export const KEYS = {
     sync: 'tabaq-sync-state',
     before: 'tabaq-before',
     me: 'tabaq-instance',
-    pre: 'tabaq-pre-v2'
+    pre: 'tabaq-pre-v2',
+    lost: 'tabaq-lost'
 };
 
 const BASE = 'tabaq-sync-base';
@@ -24,6 +25,7 @@ const PART_BYTES = 6000;
 const PIECE = 1800;
 const SYNC_WAIT = 800;
 const BROKEN_WAIT = 10000;
+const MOST_LOST = 20;
 
 let state = null;
 let stamps = null;
@@ -108,6 +110,19 @@ function snapshot(why, layout, settings) {
     return { [KEYS.before]: { at: Date.now(), why, layout, settings: sharedSettings(settings) } };
 }
 
+async function withLost(texts) {
+    if (!texts.length) return {};
+    const old = (await browser.storage.local.get(KEYS.lost))[KEYS.lost] || [];
+    const fresh = [...new Set(texts)].filter(text => !old.some(x => x.text === text)).map((text, i) => ({ id: Date.now().toString(36) + i, at: Date.now(), text }));
+    return { [KEYS.lost]: [...fresh, ...old].slice(0, MOST_LOST) };
+}
+
+async function forgetLost(id) {
+    const old = (await browser.storage.local.get(KEYS.lost))[KEYS.lost] || [];
+    await browser.storage.local.set({ [KEYS.lost]: old.filter(x => x.id !== id) });
+    return { forgot: true };
+}
+
 function reply(result) {
     return { result, rev, layout: state.layout, settings: state.settings };
 }
@@ -118,6 +133,7 @@ export function change(op) {
         if (op.t === 'noop') return reply(null);
         if (op.t === 'sync-on') return reply(await syncOn(op.use));
         if (op.t === 'restore-before') return reply(await restoreBefore());
+        if (op.t === 'forget-lost') return reply(await forgetLost(op.id));
         if (op.t === 'restore-pre') return reply(await restorePre());
         const work = { layout: structuredClone(state.layout), settings: { ...state.settings } };
         const from = state;
@@ -129,7 +145,7 @@ export function change(op) {
         await commit(extra, from);
         if (wasSync && !state.settings.sync) {
             clearTimeout(syncTimer);
-            await setSyncState({ dirty: false, error: null });
+            await setSyncState({ dirty: false, error: null, choose: null });
         } else if (state.settings.sync) {
             await setSyncState({ dirty: true });
             scheduleSync();
@@ -156,7 +172,12 @@ function pack(entries, join) {
 const byName = (a, b) => a < b ? -1 : 1;
 const sorted = o => Object.entries(o).sort(([a], [b]) => byName(a, b));
 
-const deskPart = list => ({ items: list.map(e => e.it), at: list.map(e => e.at) });
+function deskPart(list) {
+    const part = { items: list.map(e => e.it), at: list.map(e => e.at) };
+    if (list.some(e => e.written !== undefined)) part.written = list.map(e => e.written ?? null);
+    if (stamps.root) part.root = stamps.root;
+    return part;
+}
 
 function shorten(it, long) {
     if (bytes(JSON.stringify(deskPart([{ it, at: 0 }]))) <= PART_BYTES) return it;
@@ -179,7 +200,7 @@ function v2Keys(layout, settings) {
     const long = {};
     const desks = layout.desktops.map(d => {
         const items = [...d.items].sort((a, b) => byName(a.k, b.k));
-        const parts = pack(items.map(it => ({ it: shorten(it, long), at: stamps.items[it.k] || 0 })), deskPart);
+        const parts = pack(items.map(it => ({ it: shorten(it, long), at: stamps.items[it.k] || 0, written: stamps.data[it.k] })), deskPart);
         parts.forEach((p, i) => { o[`${V2}d-${d.id}-${i}`] = p; });
         return { id: d.id, n: parts.length, at: stamps.desks[d.id] || 0 };
     });
@@ -187,7 +208,7 @@ function v2Keys(layout, settings) {
     gone.forEach((p, i) => { o[V2 + 'gone-' + i] = p; });
     const at = Math.max(Date.now(), stamps.clock, syncState.at + 1);
     Object.assign(o, long);
-    o[META] = { v: Object.keys(long).length ? 3 : 2, by: me, at, desks, gone: gone.length, deskGone: stamps.deskGone, order: stamps.order, seen: stamps.seen };
+    o[META] = { v: Object.keys(long).length ? 3 : 2, by: me, at, desks, gone: gone.length, deskGone: stamps.deskGone, order: stamps.order, seen: stamps.seen, root: stamps.root };
     return o;
 }
 
@@ -233,32 +254,34 @@ function readLegacy(got) {
 function readV2(got) {
     const meta = got[META];
     if (!meta || ![2, 3].includes(meta.v) || !Array.isArray(meta.desks)) return null;
-    const known = noStamps();
+    const root = meta.root || '';
+    const known = noStamps(root);
     let broken = false;
     let stamped = 'order' in meta;
     const found = new Map();
     const listed = [];
-    const take = (it, at, desk) => {
-        if (!it || typeof it.k !== 'string') return;
-        const next = { v: { desk, it }, t: at || 0 };
-        found.set(it.k, later(found.get(it.k), next));
+    const take = (it, at, written, desk) => {
+        if (it && typeof it.k === 'string') found.set(it.k, join(found.get(it.k), record(desk, it, at || 0, written)));
     };
     for (const d of meta.desks) {
         known.desks[d.id] = d.at || 0;
         for (let i = 0; i < d.n; i++) {
             const part = got[`${V2}d-${d.id}-${i}`];
-            if (!Array.isArray(part?.items)) { broken = true; continue; }
+            if (!Array.isArray(part?.items) || (part.root || '') !== root) { broken = true; continue; }
             if (!Array.isArray(part.at)) stamped = false;
             part.items.forEach((short, j) => {
                 if (short?.of) listed.push(short.of);
                 const it = lengthen(short, got);
-                if (it) take(it, part.at?.[j], d.id);
+                if (it) take(it, part.at?.[j], part.written?.[j], d.id);
                 else broken = true;
             });
         }
     }
-    for (const [k, { t }] of found) known.items[k] = t;
-    const desktops = meta.desks.map(d => ({ id: d.id, items: [...found.values()].filter(x => x.v.desk === d.id).map(x => x.v.it) }));
+    for (const [k, x] of found) {
+        known.items[k] = x.t;
+        if (x.written !== x.t) known.data[k] = x.written;
+    }
+    const desktops = meta.desks.map(d => ({ id: d.id, items: [...found.values()].filter(x => x.place.desk === d.id).map(itemOf) }));
     const { at, ...settings } = got[V2_SETTINGS] || {};
     known.settings = at || {};
     for (let i = 0; i < (meta.gone || 0); i++) {
@@ -267,7 +290,7 @@ function readV2(got) {
         else broken = true;
     }
     Object.assign(known, { deskGone: meta.deskGone || {}, order: meta.order || 0, seen: { ...meta.seen, [meta.by]: meta.at } });
-    known.clock = Math.max(meta.at, ...Object.values(known.items), ...Object.values(known.gone), ...Object.values(known.settings));
+    known.clock = Math.max(meta.at, ...Object.values(known.items), ...Object.values(known.data), ...Object.values(known.gone), ...Object.values(known.settings));
     return { meta, broken, listed, layout: { desktops }, settings: got[V2_SETTINGS] ? settings : null, stamps: stamped ? known : null };
 }
 
@@ -293,12 +316,32 @@ async function markSynced(next) {
     else await browser.storage.local.set({ [BASE]: plainState(next) });
 }
 
+const newRoot = () => Date.now().toString(36).padStart(9, '0') + '-' + me;
+const differs = (a, b) => ({ layout: !sameLayout(a.layout, b.layout), settings: JSON.stringify(sharedSettings(a.settings)) !== JSON.stringify(sharedSettings(b.settings)) });
+const compare = (mine, theirs) => ({ local: summary(mine.layout), remote: summary(theirs.layout), layout: differs(mine, theirs).layout });
+
+async function meet(remote) {
+    const root = remote.meta?.root || '';
+    if (root === stamps.root) return null;
+    const theirs = placed(remote.older || remote);
+    const [own, other] = [state, theirs].map(isStarter);
+    if (own === other ? stamps.root < root : other) return { behind: true };
+    if (!own && !sameState(state, theirs)) return { choose: compare(state, theirs) };
+    state = theirs;
+    stamps = remote.older || !remote.stamps ? noStamps(root) : remote.stamps;
+    await commit();
+    await markSynced(null);
+    return null;
+}
+
 async function mixIn(remote) {
     if (!remote.layout) return { behind: true };
+    const met = await meet(remote);
+    if (met) return met;
     const base = await lastSynced();
     const theirs = remoteState(remote);
     if (!base && !remote.stamps && !remote.broken && !syncState.dirty) {
-        if (!sameState(theirs, state)) { state = theirs; stamps = noStamps(); await commit(); }
+        if (!sameState(theirs, state)) { state = placed(remote); stamps = noStamps(); await commit(); }
         return { behind: true };
     }
     let mixed = { ...state, stamps };
@@ -307,14 +350,14 @@ async function mixIn(remote) {
         const settings = withLocal(next.settings, state.settings);
         mixed = { layout: next.layout, settings, stamps: next.stamps, lost: [...(mixed.lost || []), ...next.lost] };
     };
-    if (remote.stamps) take({ layout: remote.layout, settings: theirs.settings, stamps: remote.stamps });
+    if (remote.stamps) take({ ...theirs, stamps: remote.stamps });
     else take({ ...theirs, stamps: stampFrom(base, theirs, remote.meta?.at) });
     if (remote.older) {
         const older = remoteState(remote.older);
         take({ ...older, stamps: stampFrom(base, older) });
     }
     if (mixed.lost.length || !sameState(mixed, state) || !sameStamps(mixed.stamps, stamps)) {
-        const extra = mixed.lost.length ? snapshot('同じ所をほかの Firefox でも変えていて、新しいほうに合わせる前', putBack(state.layout, mixed.lost), state.settings) : {};
+        const extra = await withLost(mixed.lost);
         state = { layout: mixed.layout, settings: mixed.settings };
         stamps = mixed.stamps;
         await commit(extra);
@@ -322,16 +365,14 @@ async function mixIn(remote) {
     return { behind: !remote.stamps || remote.broken || !!remote.older || !sameState(theirs, state) || !sameStamps(remote.stamps, stamps) };
 }
 
-function putBack(layout, lost) {
-    const keys = new Set(lost.map(x => x.it.k));
-    const desktops = layout.desktops.map(d => ({ id: d.id, items: [...d.items.filter(it => !keys.has(it.k)), ...lost.filter(x => x.desk === d.id).map(x => x.it)] }));
-    for (const x of lost) if (!desktops.some(d => d.id === x.desk)) desktops[0].items.push(x.it);
-    return cleanLayout({ desktops }, state.settings);
-}
-
 function remoteState(remote) {
     const settings = remote.settings ? withLocal(remote.settings, state.settings) : state.settings;
-    return { layout: cleanLayout(remote.layout, settings), settings };
+    return { layout: tidyLayout(remote.layout), settings };
+}
+
+function placed(remote) {
+    const { layout, settings } = remoteState(remote);
+    return { layout: cleanLayout(layout, settings), settings };
 }
 
 async function pull() {
@@ -343,11 +384,14 @@ async function pull() {
     if (remote.broken && brokenTries++ < 2) { setTimeout(() => run(() => pull()), BROKEN_WAIT); return; }
     if (!remote.broken) brokenTries = 0;
     await settle(remote);
-    if (syncState.dirty) scheduleSync(remote.broken ? 0 : undefined);
+    if (syncState.dirty && !syncState.choose) scheduleSync(remote.broken ? 0 : undefined);
 }
 
 async function settle(remote) {
-    const { behind } = await mixIn(remote);
+    const { behind, choose = null } = await mixIn(remote);
+    if (choose || syncState.choose) await setSyncState({ choose });
+    if (choose) return;
+    if (remote.meta && remote.meta.by !== me && !syncState.met) await setSyncState({ met: true });
     if (behind) { await setSyncState({ dirty: true }); return; }
     if (!syncState.dirty && !syncState.error && syncState.at === remote.meta.at) return;
     await markSynced(state);
@@ -368,18 +412,25 @@ async function push() {
     try { remote = await readRemote(); } catch (e) { await setSyncState({ error: '同期を読めませんでした: ' + e.message }); return; }
     if (!remote.none) {
         await settle(remote);
-        if (!syncState.dirty) return;
+        if (!syncState.dirty || syncState.choose) return;
     }
     const o = v2Keys(state.layout, state.settings);
     const done = new Set([...(remote.listed || []), ...(syncState.wrote || [])]);
+    const stale = Object.keys(remote.got).filter(k => !(k in o) && (k.startsWith(LONG) ? done.has(longOf(k)) : k.startsWith(V2) || k.startsWith(LEGACY)));
     try {
-        await writeKeys(o, Object.keys(remote.got).filter(k => !(k in o) && (k.startsWith(LONG) ? done.has(longOf(k)) : k.startsWith(V2) || k.startsWith(LEGACY))));
+        try {
+            await writeKeys(o, stale);
+        } catch (e) {
+            if (!stale.length) throw e;
+            await browser.storage.sync.remove(stale);
+            await writeKeys(o, []);
+        }
     } catch (e) {
         await setSyncState({ error: `同期できませんでした（${e.message}）。Firefox の同期に保存できる大きさ（全部で約100KB）を超えているかもしれません。この Firefox には保存してあります` });
         return;
     }
     await markSynced(state);
-    await setSyncState({ dirty: false, error: null, at: o[META].at, wrote: [...new Set(Object.keys(o).filter(k => k.startsWith(LONG)).map(longOf))] });
+    await setSyncState({ dirty: false, error: null, choose: null, at: o[META].at, wrote: [...new Set(Object.keys(o).filter(k => k.startsWith(LONG)).map(longOf))] });
 }
 
 async function writeKeys(o, stale) {
@@ -395,26 +446,26 @@ async function syncOn(use) {
     let remote;
     try { remote = await readRemote(); } catch (e) { return { error: '同期の中身を読めませんでした: ' + e.message }; }
     if (use !== 'ask') await markSynced(null);
-    const turnOn = async (extra = {}, known = noStamps(), from = null) => {
+    const turnOn = async (extra, known, from = null) => {
         state = { ...state, settings: { ...state.settings, sync: true } };
         stamps = known;
         await commit(extra, from);
     };
     if (remote.none || remote.broken) {
-        await turnOn();
-        await setSyncState({ dirty: true, error: null });
-        scheduleSync(0);
+        await turnOn({}, noStamps(newRoot()));
+        await setSyncState({ dirty: !!remote.none, error: null, choose: null, met: false });
+        if (remote.none) scheduleSync(0);
+        else setTimeout(() => run(() => pull()), 0);
         return { on: true, wrote: true };
     }
-    const next = remoteState(remote.older || remote);
+    const next = placed(remote.older || remote);
     const known = remote.older && remote.layout ? restamp(remote.stamps || noStamps(), remoteState(remote), next) : remote.stamps || noStamps();
-    const same = sameLayout(next.layout, state.layout);
-    if (use === 'ask' && !same && !isStarter(state.layout)) {
-        return { ask: true, local: summary(state.layout), remote: summary(next.layout) };
-    }
+    const same = sameState(next, state);
+    if (use === 'ask' && !same && !isStarter(state)) return { ask: true, ...compare(state, next) };
+    const met = remote.meta?.by !== me;
     if (use === 'local') {
         await turnOn(snapshot('同期の並びをこの Firefox の並びで置き換える前（同期にあった並び）', next.layout, next.settings), known, next);
-        await setSyncState({ dirty: true, error: null });
+        await setSyncState({ dirty: true, error: null, choose: null, met });
         scheduleSync(0);
         return { on: true, wrote: true };
     }
@@ -424,7 +475,7 @@ async function syncOn(use) {
     await commit(extra);
     await markSynced(next);
     const behind = !remote.stamps || !!remote.older;
-    await setSyncState({ dirty: behind, error: null, at: remote.meta?.at || 0 });
+    await setSyncState({ dirty: behind, error: null, choose: null, met, at: remote.meta?.at || 0 });
     if (behind) scheduleSync(0);
     return { on: true, took: !same };
 }
