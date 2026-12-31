@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "TAB Aq",
-    "version": "2.0",
+    "version": "2.1",
     "description": "新しいタブを水溶 .oO°",
     "icons": {
         "48": "icons/icon-48.png",
@@ -16,7 +16,7 @@
     ],
     "browser_specific_settings": {
         "gecko": {
-            "id": "tabaq@lab49",
+            "id": "tabaq@cafe49",
             "data_collection_permissions": {
                 "required": [
                     "none"

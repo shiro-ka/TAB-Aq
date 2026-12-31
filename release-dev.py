@@ -10,7 +10,7 @@ import zipfile
 
 REPO = 'shiro-ka/TAB-Aq'
 TAG = 'dev'
-ADDON_ID = 'tabaq@lab49'
+ADDON_ID = 'tabaq@cafe49'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 API = 'https://api.github.com/repos/' + REPO
 DOWNLOAD = 'https://github.com/' + REPO + '/releases/download/' + TAG + '/'
